@@ -518,4 +518,26 @@ def api_chat():
     conn.commit()
     conn.close()
 
-    marginal_rate = latest_tax.get("marginal
+    marginal_rate = latest_tax.get("marginal_slab_rate", 15.0) if latest_tax else 15.0
+    return jsonify({
+        "reply": reply_text,
+        "comparison": get_investment_comparison(marginal_rate)
+    })
+
+
+@app.route("/api/chat-history", methods=["GET"])
+@login_required
+def api_chat_history():
+    user = get_authenticated_user()
+    conn = get_db()
+    rows = conn.execute("""
+        SELECT sender, message, created_at FROM chat_messages
+        WHERE user_id = ? ORDER BY id ASC LIMIT 30
+    """, (user["id"],)).fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=True)
