@@ -115,20 +115,45 @@ async function sendChatMessage(event) {
   appendMessage('user', message);
   input.value = '';
 
-  const res = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message })
-  });
+  const chatWindow = document.getElementById('chat-window');
+  const loadingDiv = document.createElement('div');
+  loadingDiv.className = 'msg ai';
+  loadingDiv.textContent = 'Analyzing your tax profile...';
+  chatWindow.appendChild(loadingDiv);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
 
-  const data = await res.json();
-  if (res.ok) {
-    appendMessage('ai', data.reply);
-    if (data.comparison) {
-      updateComparisonTable(data.comparison);
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message })
+    });
+
+    loadingDiv.remove();
+
+    if (res.status === 401) {
+      appendMessage('ai', 'Your session expired after a server restart. Please refresh the page and log in again.');
+      return;
     }
-  } else {
-    appendMessage('ai', data.error || 'Error connecting to advisor.');
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      appendMessage('ai', 'Server error (' + res.status + '). Please refresh the page and try again.');
+      return;
+    }
+
+    const data = await res.json();
+    if (res.ok) {
+      appendMessage('ai', data.reply);
+      if (data.comparison) {
+        updateComparisonTable(data.comparison);
+      }
+    } else {
+      appendMessage('ai', data.error || 'Error connecting to advisor.');
+    }
+  } catch (err) {
+    loadingDiv.remove();
+    appendMessage('ai', 'Network error while contacting the advisor. Please try again in a few seconds.');
   }
 }
 

@@ -373,11 +373,11 @@ def generate_fallback_advice(user_message, latest_tax):
             "Corporate, partnership firm, and LLP taxation are outside my scope."
         )
 
-    gross = latest_tax["gross_salary"] if latest_tax else 1500000
-    net_taxable = latest_tax["net_taxable_income"] if latest_tax else 1425000
-    tax = latest_tax["total_tax"] if latest_tax else 97500
-    slab = latest_tax["marginal_slab_rate"] if latest_tax else 15.0
-    nps_save = latest_tax["potential_nps_tax_saving"] if latest_tax else 13104
+    gross = latest_tax.get("gross_salary", 1500000) if latest_tax else 1500000
+    net_taxable = latest_tax.get("net_taxable_income", 1425000) if latest_tax else 1425000
+    tax = latest_tax.get("total_tax", 97500) if latest_tax else 97500
+    slab = latest_tax.get("marginal_slab_rate", 15.0) if latest_tax else 15.0
+    nps_save = latest_tax.get("potential_nps_tax_saving", 0.0) if latest_tax else 13104
 
     if any(k in msg for k in ["sip", "mutual", "fd", "fixed deposit", "compare", "best"]):
         fd_post = round(7.0 * (1 - (slab * 1.04 / 100.0)), 2)
@@ -424,13 +424,15 @@ def api_chat():
     latest_tax = dict(latest_row) if latest_row else None
 
     if latest_tax:
-        latest_tax["marginal_slab_rate"] = calculate_new_regime_tax(
+        recalc = calculate_new_regime_tax(
             latest_tax["employment_type"],
             latest_tax["gross_salary"],
             latest_tax["basic_salary"],
             (latest_tax["nps_deduction"] / latest_tax["basic_salary"] * 100) if latest_tax["basic_salary"] > 0 else 0,
             latest_tax["other_income"]
-        )["marginal_slab_rate"]
+        )
+        latest_tax["marginal_slab_rate"] = recalc["marginal_slab_rate"]
+        latest_tax["potential_nps_tax_saving"] = recalc["potential_nps_tax_saving"]
 
     if GEMINI_API_KEY:
         system_prompt = (
@@ -449,7 +451,11 @@ def api_chat():
         )
 
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+            url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+            headers = {
+                "Content-Type": "application/json",
+                "x-goog-api-key": GEMINI_API_KEY
+            }
             payload = {
                 "contents": [
                     {
@@ -458,7 +464,7 @@ def api_chat():
                     }
                 ]
             }
-            resp = requests.post(url, json=payload, timeout=15)
+            resp = requests.post(url, headers=headers, json=payload, timeout=15)
             resp.raise_for_status()
             resp_json = resp.json()
             reply_text = resp_json["candidates"][0]["content"]["parts"][0]["text"]
@@ -474,7 +480,7 @@ def api_chat():
     conn.commit()
     conn.close()
 
-    marginal_rate = latest_tax["marginal_slab_rate"] if latest_tax else 15.0
+    marginal_rate = latest_tax.get("marginal_slab_rate", 15.0) if latest_tax else 15.0
     return jsonify({
         "reply": reply_text,
         "comparison": get_investment_comparison(marginal_rate)
