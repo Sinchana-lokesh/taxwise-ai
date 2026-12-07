@@ -73,12 +73,42 @@ def init_db():
 init_db()
 
 
+@app.after_request
+def add_no_cache_headers(response):
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
+def get_authenticated_user():
+    user_id = session.get("user_id")
+    user_email = session.get("user_email")
+    if not user_id or not user_email:
+        return None
+
+    conn = get_db()
+    user = conn.execute(
+        "SELECT id, full_name, email, employment_type FROM users WHERE id = ? AND email = ?",
+        (user_id, user_email)
+    ).fetchone()
+    conn.close()
+
+    if not user:
+        session.clear()
+        return None
+
+    return dict(user)
+
+
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if "user_id" not in session:
+        user = get_authenticated_user()
+        if not user:
+            session.clear()
             if request.path.startswith("/api/"):
-                return jsonify({"error": "Unauthorized. Please log in."}), 401
+                return jsonify({"error": "Session expired. Please log in again."}), 401
             return redirect(url_for("login_page"))
         return f(*args, **kwargs)
     return decorated
@@ -86,14 +116,14 @@ def login_required(f):
 
 @app.route("/")
 def index():
-    if "user_id" in session:
+    if get_authenticated_user():
         return redirect(url_for("dashboard_page"))
     return redirect(url_for("login_page"))
 
 
 @app.route("/login")
 def login_page():
-    if "user_id" in session:
+    if get_authenticated_user():
         return redirect(url_for("dashboard_page"))
     return render_template("login.html")
 
@@ -101,7 +131,8 @@ def login_page():
 @app.route("/dashboard")
 @login_required
 def dashboard_page():
-    return render_template("dashboard.html", user_name=session.get("user_name", "Taxpayer"))
+    user = get_authenticated_user()
+    return render_template("dashboard.html", user_name=user["full_name"])
 
 
 @app.route("/api/register", methods=["POST"])
@@ -127,8 +158,10 @@ def api_register():
         )
         conn.commit()
         user_id = cursor.lastrowid
+        session.clear()
         session["user_id"] = user_id
         session["user_name"] = full_name
+        session["user_email"] = email
         session["employment_type"] = employment_type
         return jsonify({"message": "Account created successfully!", "redirect": "/dashboard"})
     except sqlite3.IntegrityError:
@@ -150,8 +183,10 @@ def api_login():
     if not user or not check_password_hash(user["password_hash"], password):
         return jsonify({"error": "Invalid email or password."}), 401
 
+    session.clear()
     session["user_id"] = user["id"]
     session["user_name"] = user["full_name"]
+    session["user_email"] = user["email"]
     session["employment_type"] = user["employment_type"]
     return jsonify({"message": "Login successful!", "redirect": "/dashboard"})
 
@@ -260,6 +295,7 @@ def calculate_new_regime_tax(employment_type, gross_salary, basic_salary, employ
 @app.route("/api/calculate-tax", methods=["POST"])
 @login_required
 def api_calculate_tax():
+    user = get_authenticated_user()
     data = request.get_json() or {}
     employment_type = data.get("employment_type", "salaried")
 
@@ -282,7 +318,7 @@ def api_calculate_tax():
             total_tax, effective_rate
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
-        session["user_id"],
+        user["id"],
         employment_type,
         float(data.get("gross_salary", 0)),
         float(data.get("basic_salary", 0)),
@@ -303,6 +339,7 @@ def api_calculate_tax():
 @app.route("/api/history", methods=["GET"])
 @login_required
 def api_history():
+    user = get_authenticated_user()
     conn = get_db()
     rows = conn.execute("""
         SELECT id, employment_type, gross_salary, nps_deduction,
@@ -310,7 +347,7 @@ def api_history():
         FROM tax_calculations
         WHERE user_id = ?
         ORDER BY created_at DESC LIMIT 10
-    """, (session["user_id"],)).fetchall()
+    """, (user["id"],)).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
 
@@ -406,6 +443,7 @@ def generate_fallback_advice(user_message, latest_tax):
 @app.route("/api/chat", methods=["POST"])
 @login_required
 def api_chat():
+    user = get_authenticated_user()
     data = request.get_json() or {}
     user_message = data.get("message", "").strip()
     if not user_message:
@@ -414,13 +452,13 @@ def api_chat():
     conn = get_db()
     conn.execute(
         "INSERT INTO chat_messages (user_id, sender, message) VALUES (?, ?, ?)",
-        (session["user_id"], "user", user_message)
+        (user["id"], "user", user_message)
     )
     conn.commit()
 
     latest_row = conn.execute("""
         SELECT * FROM tax_calculations WHERE user_id = ? ORDER BY created_at DESC LIMIT 1
-    """, (session["user_id"],)).fetchone()
+    """, (user["id"],)).fetchone()
     latest_tax = dict(latest_row) if latest_row else None
 
     if latest_tax:
@@ -475,30 +513,9 @@ def api_chat():
 
     conn.execute(
         "INSERT INTO chat_messages (user_id, sender, message) VALUES (?, ?, ?)",
-        (session["user_id"], "ai", reply_text)
+        (user["id"], "ai", reply_text)
     )
     conn.commit()
     conn.close()
 
-    marginal_rate = latest_tax.get("marginal_slab_rate", 15.0) if latest_tax else 15.0
-    return jsonify({
-        "reply": reply_text,
-        "comparison": get_investment_comparison(marginal_rate)
-    })
-
-
-@app.route("/api/chat-history", methods=["GET"])
-@login_required
-def api_chat_history():
-    conn = get_db()
-    rows = conn.execute("""
-        SELECT sender, message, created_at FROM chat_messages
-        WHERE user_id = ? ORDER BY id ASC LIMIT 30
-    """, (session["user_id"],)).fetchall()
-    conn.close()
-    return jsonify([dict(r) for r in rows])
-
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=True)
+    marginal_rate = latest_tax.get("marginal

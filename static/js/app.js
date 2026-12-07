@@ -28,9 +28,15 @@ async function calculateTax(event) {
 
   const res = await fetch('/api/calculate-tax', {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
+
+  if (res.status === 401) {
+    window.location.href = '/login';
+    return;
+  }
 
   const data = await res.json();
   if (!res.ok) {
@@ -64,7 +70,11 @@ async function calculateTax(event) {
 }
 
 async function loadHistory() {
-  const res = await fetch('/api/history');
+  const res = await fetch('/api/history', { cache: 'no-store' });
+  if (res.status === 401) {
+    window.location.href = '/login';
+    return;
+  }
   if (!res.ok) return;
   const rows = await res.json();
   const tbody = document.getElementById('history-table-body');
@@ -125,6 +135,7 @@ async function sendChatMessage(event) {
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message })
     });
@@ -132,7 +143,7 @@ async function sendChatMessage(event) {
     loadingDiv.remove();
 
     if (res.status === 401) {
-      appendMessage('ai', 'Your session expired after a server restart. Please refresh the page and log in again.');
+      window.location.href = '/login';
       return;
     }
 
@@ -170,7 +181,11 @@ function updateComparisonTable(items) {
 }
 
 async function loadChatHistory() {
-  const res = await fetch('/api/chat-history');
+  const res = await fetch('/api/chat-history', { cache: 'no-store' });
+  if (res.status === 401) {
+    window.location.href = '/login';
+    return;
+  }
   if (!res.ok) return;
   const messages = await res.json();
   if (messages.length > 0) {
