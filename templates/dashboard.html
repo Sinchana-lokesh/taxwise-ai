@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — TaxWise AI (India New Tax Regime)</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-left">
+      <span class="logo">TaxWise <strong>AI</strong></span>
+      <span class="pill">India • New Tax Regime (FY 2026–27) • Individuals Only</span>
+    </div>
+    <div class="nav-right">
+      <span class="user-greeting">Welcome, <strong>{{ user_name }}</strong></span>
+      <a href="/logout" class="btn-outline">Logout</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <h2>1. New Tax Regime Calculator</h2>
+          <p>Enter annual figures in INR (₹). Strictly for salaried employees & individuals.</p>
+        </div>
+
+        <form id="tax-form" onsubmit="calculateTax(event)">
+          <div class="form-group">
+            <label>Taxpayer Profile</label>
+            <select id="employment_type" onchange="toggleSalariedFields()">
+              <option value="salaried">Salaried Employee (Gets ₹75,000 Std. Deduction)</option>
+              <option value="individual">Individual / Self-Employed (Non-Firm)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Annual Gross Salary / Income (₹)</label>
+              <input type="number" id="gross_salary" value="1550000" min="0" step="1000" required />
+            </div>
+            <div class="form-group" id="basic-group">
+              <label>Annual Basic Salary (₹)</label>
+              <input type="number" id="basic_salary" value="650000" min="0" step="1000" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group" id="nps-group">
+              <label>Employer NPS % u/s 80CCD(2) (Max 14%)</label>
+              <input type="number" id="employer_nps_pct" value="10" min="0" max="14" step="0.5" />
+            </div>
+            <div class="form-group">
+              <label>Other Income (FD Interest, etc.) (₹)</label>
+              <input type="number" id="other_income" value="25000" min="0" step="500" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary full-width">Calculate & Save Tax Profile</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>2. Tax Liability Breakdown</h2>
+          <p>Includes Section 87A Rebate (up to ₹12L taxable) & 4% Cess</p>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <span class="kpi-label">Net Taxable Income</span>
+            <span class="kpi-value" id="kpi-taxable">₹0</span>
+          </div>
+          <div class="kpi-box highlight">
+            <span class="kpi-label">Total Tax Payable</span>
+            <span class="kpi-value" id="kpi-tax">₹0</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Effective Tax Rate</span>
+            <span class="kpi-value" id="kpi-rate">0%</span>
+          </div>
+          <div class="kpi-box success">
+            <span class="kpi-label">Extra NPS Tax Saving Room</span>
+            <span class="kpi-value" id="kpi-nps-save">₹0</span>
+          </div>
+        </div>
+
+        <div class="deduction-strip" id="deduction-strip">
+          Standard Deduction: <strong>₹0</strong> | Employer NPS Deduction: <strong>₹0</strong> | 87A Rebate: <strong>₹0</strong>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>New Regime Slab</th>
+                <th>Rate</th>
+                <th>Taxable in Slab</th>
+                <th>Tax</th>
+              </tr>
+            </thead>
+            <tbody id="slab-table-body">
+              <tr><td colspan="4" class="muted">Click "Calculate & Save Tax Profile" to view slab breakdown.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-2 mt-24">
+      <div class="card chat-card">
+        <div class="card-header">
+          <h2>3. AI Tax & Investment Advisor Chatbot</h2>
+          <p>Ask how to reduce tax under the New Regime & compare SIP, Mutual Funds, FD & NPS.</p>
+        </div>
+
+        <div class="quick-prompts">
+          <button type="button" onclick="sendQuickPrompt('How can I reduce my tax under the New Tax Regime?')">How to reduce tax?</button>
+          <button type="button" onclick="sendQuickPrompt('Compare SIP, Mutual Funds, FD, and NPS for my tax slab and suggest the best option.')">SIP vs Mutual Funds vs FD</button>
+          <button type="button" onclick="sendQuickPrompt('Does ELSS or 5-year tax-saver FD save tax in the New Regime?')">Does 80C / ELSS work?</button>
+        </div>
+
+        <div id="chat-window" class="chat-window">
+          <div class="msg ai">
+            Namaste <strong>{{ user_name }}</strong>! I am your Indian New Tax Regime AI Advisor. Calculate your tax above, then ask me how to lower your tax bill or compare <strong>SIPs, Mutual Funds, FDs, and NPS</strong>!
+          </div>
+        </div>
+
+        <form class="chat-input-bar" onsubmit="sendChatMessage(event)">
+          <input type="text" id="chat-input" placeholder="Ask e.g. 'Should I invest ₹15,000/month in SIP or FD?'" required />
+          <button type="submit" class="btn-primary">Ask AI</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>4. Tax-Saving & Investment Comparison</h2>
+          <p>Evaluated for Indian Individuals under the New Tax Regime (FY 2026–27)</p>
+        </div>
+
+        <div class="recommendation-banner">
+          <strong>🏆 Best Overall Strategy:</strong> Maximize <strong>Employer NPS u/s 80CCD(2)</strong> (up to 14% Basic) for direct tax reduction, and invest surplus into <strong>Equity Mutual Fund SIPs</strong> (12.5% LTCG above ₹1.25L/yr) instead of FDs (taxed at slab rate up to 30%).
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>New Regime Deduction</th>
+                <th>Returns & Tax Rules</th>
+                <th>Best For</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-table-body">
+              <tr>
+                <td><strong>Employer NPS (80CCD(2))</strong></td>
+                <td><span class="badge-green">YES (Up to 14% Basic)</span></td>
+                <td>9–11% p.a. | 60% maturity tax-free</td>
+                <td>Direct tax cut in New Regime</td>
+              </tr>
+              <tr>
+                <td><strong>Equity Mutual Fund SIP</strong></td>
+                <td><span class="badge-gray">No (80C excluded)</span></td>
+                <td>12–15% p.a. | LTCG ₹1.25L/yr FREE, then 12.5%</td>
+                <td>Best post-tax wealth creation</td>
+              </tr>
+              <tr>
+                <td><strong>ELSS Mutual Fund</strong></td>
+                <td><span class="badge-gray">No (Old Regime only)</span></td>
+                <td>12–14% p.a. | 3-yr lock-in, 12.5% LTCG</td>
+                <td>Avoid lock-in; use regular SIP</td>
+              </tr>
+              <tr>
+                <td><strong>Fixed Deposit (FD)</strong></td>
+                <td><span class="badge-gray">No</span></td>
+                <td>6.5–7.25% | Taxed yearly at your slab rate</td>
+                <td>Emergency fund only</td>
+              </tr>
+              <tr>
+                <td><strong>PPF</strong></td>
+                <td><span class="badge-gray">No</span></td>
+                <td>7.1% p.a. | 100% Tax-Free (EEE)</td>
+                <td>Safe long-term debt</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card mt-24">
+      <div class="card-header">
+        <h2>5. Saved Tax Calculation History (Database Records)</h2>
+        <p>Automatically stored in your personal account.</p>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date (UTC)</th>
+              <th>Profile</th>
+              <th>Gross Salary</th>
+              <th>80CCD(2) NPS</th>
+              <th>Net Taxable</th>
+              <th>Total Tax</th>
+              <th>Effective Rate</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body">
+            <tr><td colspan="7" class="muted">Loading history...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
