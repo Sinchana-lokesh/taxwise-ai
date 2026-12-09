@@ -362,7 +362,8 @@ def get_investment_comparison(marginal_rate):
     return [
         {
             "instrument": "Employer NPS (New Regime Deduction)",
-            "new_regime_deduction": "YES (Up to 14% of Basic + DA)",
+            "primary_tax_benefit": "Upfront Salary Deduction (Up to 14% Basic)",
+            "badge_type": "green",
             "expected_return": "9% – 11% p.a.",
             "return_taxation": "60% corpus tax-free at 60; 40% annuity",
             "post_tax_edge": "Best for Upfront Tax Reduction",
@@ -370,47 +371,53 @@ def get_investment_comparison(marginal_rate):
         },
         {
             "instrument": "Equity Mutual Fund SIP & Direct Stocks",
-            "new_regime_deduction": "No (Upfront 80C excluded)",
+            "primary_tax_benefit": "₹1.25L/yr LTCG Tax-Free, then 12.5%",
+            "badge_type": "green",
             "expected_return": "12% – 15% p.a.",
-            "return_taxation": "12.5% LTCG > 12 mos; ₹1.25L/yr FREE (harvest annually)",
+            "return_taxation": "12.5% LTCG > 12 mos (harvest ₹1.25L every March)",
             "post_tax_edge": "~11.2% – 13.8% effective return",
             "best_for": "Long-term wealth + annual ₹1.25L tax harvesting"
         },
         {
             "instrument": "Arbitrage Mutual Funds (FD Alternative)",
-            "new_regime_deduction": "No",
+            "primary_tax_benefit": "12.5% LTCG (>1 yr) + ₹1.25L/yr Free",
+            "badge_type": "green",
             "expected_return": "6.5% – 7.5% p.a.",
-            "return_taxation": "20% STCG (<1 yr); 12.5% LTCG (>1 yr, ₹1.25L/yr FREE)",
+            "return_taxation": "20% STCG (<1 yr); 12.5% LTCG (>1 yr)",
             "post_tax_edge": "Beats Bank FDs by 1.2%–1.8% post-tax",
             "best_for": "Parking short/medium-term cash in 20%–30% slabs"
         },
         {
             "instrument": "Gold ETFs / Gold Mutual Funds",
-            "new_regime_deduction": "No",
+            "primary_tax_benefit": "12.5% LTCG (Beats secondary SGBs)",
+            "badge_type": "green",
             "expected_return": "Tracks Gold Price",
             "return_taxation": "12.5% LTCG after 12 mos (ETFs) or 24 mos (FoFs)",
-            "post_tax_edge": "Superior to secondary-market SGBs (no longer tax-free)",
+            "post_tax_edge": "Avoids slab tax & secondary SGB capital gains",
             "best_for": "Gold allocation under TY 2026–27 SGB rules"
         },
         {
             "instrument": "Shares in Company Buybacks",
-            "new_regime_deduction": "No",
+            "primary_tax_benefit": "Capital Gains Tax (12.5% vs 30% Slab)",
+            "badge_type": "green",
             "expected_return": "Market Gains",
-            "return_taxation": "Taxed as Capital Gains (12.5% LTCG > 12 mos + ₹1.25L free)",
-            "post_tax_edge": "Much lower tax than dividends (which hit 30% slab)",
+            "return_taxation": "12.5% LTCG > 12 mos + ₹1.25L annual exemption",
+            "post_tax_edge": "Much lower tax than dividends (which hit slab rate)",
             "best_for": "Equity shareholders participating in tender buybacks"
         },
         {
             "instrument": "PPF & Sukanya Samriddhi (SSY)",
-            "new_regime_deduction": "No (Interest & maturity tax-free)",
+            "primary_tax_benefit": "100% Tax-Free Maturity & Interest (EEE)",
+            "badge_type": "green",
             "expected_return": "7.1% – 8.2% p.a. (Govt backed)",
-            "return_taxation": "100% Tax-Free (Exempt-Exempt-Exempt)",
+            "return_taxation": "Exempt-Exempt-Exempt (Zero tax on interest)",
             "post_tax_edge": "7.1%–8.2% tax-free (beats FD for 20%–30% slabs)",
             "best_for": "Risk-free guaranteed debt corpus"
         },
         {
             "instrument": "Bank Fixed Deposit (FD)",
-            "new_regime_deduction": "No",
+            "primary_tax_benefit": "None (Taxed at full slab rate)",
+            "badge_type": "gray",
             "expected_return": "6.5% – 7.25% p.a.",
             "return_taxation": f"Taxed yearly at full {int(slab)}% slab + 4% cess",
             "post_tax_edge": f"~{fd_posttax}% post-tax",
@@ -450,8 +457,8 @@ def generate_fallback_advice(user_message, latest_tax):
 
     if any(k in msg for k in ["buyback", "dividend", "share"]):
         return (
-            "Under **Tax Year 2026–27** rules, proceeds from tendering shares in a **company buyback** are taxed as **Capital Gains** rather than dividend income:\n\n"
-            "• **Buyback Advantage:** If you held the shares for over **12 months**, buyback gains qualify for the **12.5% LTCG** rate plus your **₹1.25 lakh annual exemption**, instead of being taxed at your full **{int(slab)}%** income slab like dividends."
+            f"Under **Tax Year 2026–27** rules, proceeds from tendering shares in a **company buyback** are taxed as **Capital Gains** rather than dividend income:\n\n"
+            f"• **Buyback Advantage:** If you held the shares for over **12 months**, buyback gains qualify for the **12.5% LTCG** rate plus your **₹1.25 lakh annual exemption**, instead of being taxed at your full **{int(slab)}%** income slab like dividends."
         )
 
     if any(k in msg for k in ["hra", "rent", "bengaluru", "bangalore", "hyderabad", "pune", "ahmedabad", "metro"]):

@@ -173,7 +173,7 @@ function updateComparisonTable(items) {
   tbody.innerHTML = items.map(item => `
     <tr>
       <td><strong>${item.instrument}</strong></td>
-      <td><span class="${item.new_regime_deduction.startsWith('YES') ? 'badge-green' : 'badge-gray'}">${item.new_regime_deduction}</span></td>
+      <td><span class="${item.badge_type === 'green' ? 'badge-green' : 'badge-gray'}">${item.primary_tax_benefit}</span></td>
       <td>${item.expected_return} | ${item.return_taxation} (<em>${item.post_tax_edge}</em>)</td>
       <td>${item.best_for}</td>
     </tr>

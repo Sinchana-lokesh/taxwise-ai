@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard — TaxWise AI (India New Tax Regime)</title>
+  <title>Dashboard — TaxWise AI (TY 2026–27 New Tax Regime)</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 <body>
   <nav class="navbar">
     <div class="nav-left">
       <span class="logo">TaxWise <strong>AI</strong></span>
-      <span class="pill">India • New Tax Regime (FY 2026–27) • Individuals Only</span>
+      <span class="pill">Income-tax Act, 2025 • TY 2026–27 • Individuals Only</span>
     </div>
     <div class="nav-right">
       <span class="user-greeting">Welcome, <strong>{{ user_name }}</strong></span>
@@ -22,7 +22,7 @@
     <section class="grid-2">
       <div class="card">
         <div class="card-header">
-          <h2>1. New Tax Regime Calculator</h2>
+          <h2>1. New Tax Regime Calculator (TY 2026–27)</h2>
           <p>Enter annual figures in INR (₹). Strictly for salaried employees & individuals.</p>
         </div>
 
@@ -48,11 +48,11 @@
 
           <div class="form-row">
             <div class="form-group" id="nps-group">
-              <label>Employer NPS % u/s 80CCD(2) (Max 14%)</label>
+              <label>Employer NPS % (Max 14% of Basic)</label>
               <input type="number" id="employer_nps_pct" value="10" min="0" max="14" step="0.5" />
             </div>
             <div class="form-group">
-              <label>Other Income (FD Interest, etc.) (₹)</label>
+              <label>Other Slab Income (FD Interest, etc.) (₹)</label>
               <input type="number" id="other_income" value="25000" min="0" step="500" />
             </div>
           </div>
@@ -64,7 +64,7 @@
       <div class="card">
         <div class="card-header">
           <h2>2. Tax Liability Breakdown</h2>
-          <p>Includes Section 87A Rebate (up to ₹12L taxable) & 4% Cess</p>
+          <p>Includes Section 156 Rebate (up to ₹12L taxable) & 4% Cess</p>
         </div>
 
         <div class="kpi-grid">
@@ -87,7 +87,7 @@
         </div>
 
         <div class="deduction-strip" id="deduction-strip">
-          Standard Deduction: <strong>₹0</strong> | Employer NPS Deduction: <strong>₹0</strong> | 87A Rebate: <strong>₹0</strong>
+          Standard Deduction: <strong>₹0</strong> | Employer NPS: <strong>₹0</strong> | Sec 156 Rebate: <strong>₹0</strong>
         </div>
 
         <div class="table-responsive">
@@ -112,35 +112,35 @@
       <div class="card chat-card">
         <div class="card-header">
           <h2>3. AI Tax & Investment Advisor Chatbot</h2>
-          <p>Ask how to reduce tax under the New Regime & compare SIP, Mutual Funds, FD & NPS.</p>
+          <p>Ask about TY 2026–27 tax savings, Arbitrage Funds vs FD, Gold ETFs, Buybacks, HRA & Form 130.</p>
         </div>
 
         <div class="quick-prompts">
-          <button type="button" onclick="sendQuickPrompt('How can I reduce my tax under the New Tax Regime?')">How to reduce tax?</button>
-          <button type="button" onclick="sendQuickPrompt('Compare SIP, Mutual Funds, FD, and NPS for my tax slab and suggest the best option.')">SIP vs Mutual Funds vs FD</button>
-          <button type="button" onclick="sendQuickPrompt('Does ELSS or 5-year tax-saver FD save tax in the New Regime?')">Does 80C / ELSS work?</button>
+          <button type="button" onclick="sendQuickPrompt('Compare Equity SIP, Arbitrage Funds, Gold ETFs, PPF, and Bank FDs for my tax slab.')">Arbitrage vs FD & Gold ETFs</button>
+          <button type="button" onclick="sendQuickPrompt('Explain the new Form 130, Form 124, March 31 revised ITR deadline, and Bengaluru 50% HRA rule.')">Form 130 & 50% HRA</button>
+          <button type="button" onclick="sendQuickPrompt('How are share buybacks and secondary-market SGBs taxed in TY 2026-27?')">Buybacks & SGB Rules</button>
         </div>
 
         <div id="chat-window" class="chat-window">
           <div class="msg ai">
-            Namaste <strong>{{ user_name }}</strong>! I am your Indian New Tax Regime AI Advisor. Calculate your tax above, then ask me how to lower your tax bill or compare <strong>SIPs, Mutual Funds, FDs, and NPS</strong>!
+            Namaste <strong>{{ user_name }}</strong>! I am your <strong>Income-tax Act, 2025 (TY 2026–27)</strong> Advisor. Calculate your tax above, then ask me about <strong>Equity SIPs, Arbitrage Funds vs FDs, Gold ETFs, Share Buybacks, Form 130/124, or Metro HRA rules</strong>!
           </div>
         </div>
 
         <form class="chat-input-bar" onsubmit="sendChatMessage(event)">
-          <input type="text" id="chat-input" placeholder="Ask e.g. 'Should I invest ₹15,000/month in SIP or FD?'" required />
+          <input type="text" id="chat-input" placeholder="Ask e.g. 'Should I move my FD money into an Arbitrage Fund?'" required />
           <button type="submit" class="btn-primary">Ask AI</button>
         </form>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <h2>4. Tax-Saving & Investment Comparison</h2>
-          <p>Evaluated for Indian Individuals under the New Tax Regime (FY 2026–27)</p>
+          <h2>4. TY 2026–27 Tax-Efficient Investment Matrix</h2>
+          <p>Evaluated for Indian Individuals under Income-tax Act, 2025</p>
         </div>
 
         <div class="recommendation-banner">
-          <strong>🏆 Best Overall Strategy:</strong> Maximize <strong>Employer NPS u/s 80CCD(2)</strong> (up to 14% Basic) for direct tax reduction, and invest surplus into <strong>Equity Mutual Fund SIPs</strong> (12.5% LTCG above ₹1.25L/yr) instead of FDs (taxed at slab rate up to 30%).
+          <strong>🏆 Best TY 2026–27 Strategy:</strong> Cut upfront tax via <strong>Employer NPS (14% Basic)</strong>, harvest <strong>₹1.25L/yr tax-free LTCG</strong> in Equity SIPs, park cash in <strong>Arbitrage Funds</strong> instead of FDs, and use <strong>Gold ETFs</strong> instead of secondary-market SGBs.
         </div>
 
         <div class="table-responsive">
@@ -148,41 +148,53 @@
             <thead>
               <tr>
                 <th>Option</th>
-                <th>New Regime Deduction</th>
-                <th>Returns & Tax Rules</th>
+                <th>Primary Tax Benefit</th>
+                <th>Returns &amp; TY 2026–27 Tax Rules</th>
                 <th>Best For</th>
               </tr>
             </thead>
             <tbody id="comparison-table-body">
               <tr>
-                <td><strong>Employer NPS (80CCD(2))</strong></td>
-                <td><span class="badge-green">YES (Up to 14% Basic)</span></td>
-                <td>9–11% p.a. | 60% maturity tax-free</td>
+                <td><strong>Employer NPS</strong></td>
+                <td><span class="badge-green">Upfront Salary Deduction (Up to 14% Basic)</span></td>
+                <td>9%–11% p.a. | 60% corpus tax-free at 60</td>
                 <td>Direct tax cut in New Regime</td>
               </tr>
               <tr>
                 <td><strong>Equity Mutual Fund SIP</strong></td>
-                <td><span class="badge-gray">No (80C excluded)</span></td>
-                <td>12–15% p.a. | LTCG ₹1.25L/yr FREE, then 12.5%</td>
-                <td>Best post-tax wealth creation</td>
+                <td><span class="badge-green">₹1.25L/yr LTCG Tax-Free, then 12.5%</span></td>
+                <td>12%–15% p.a. | 12.5% LTCG &gt; 12 mos (harvest annually)</td>
+                <td>Long-term wealth + March harvesting</td>
               </tr>
               <tr>
-                <td><strong>ELSS Mutual Fund</strong></td>
-                <td><span class="badge-gray">No (Old Regime only)</span></td>
-                <td>12–14% p.a. | 3-yr lock-in, 12.5% LTCG</td>
-                <td>Avoid lock-in; use regular SIP</td>
+                <td><strong>Arbitrage Mutual Funds</strong></td>
+                <td><span class="badge-green">12.5% LTCG (&gt;1 yr) + ₹1.25L/yr Free</span></td>
+                <td>6.5%–7.5% p.a. | 20% STCG (&lt;1 yr); 12.5% LTCG (&gt;1 yr)</td>
+                <td>Tax-efficient FD replacement</td>
               </tr>
               <tr>
-                <td><strong>Fixed Deposit (FD)</strong></td>
-                <td><span class="badge-gray">No</span></td>
-                <td>6.5–7.25% | Taxed yearly at your slab rate</td>
+                <td><strong>Gold ETFs / Gold FoFs</strong></td>
+                <td><span class="badge-green">12.5% LTCG (Beats secondary SGBs)</span></td>
+                <td>Tracks Gold | 12.5% LTCG after 12 mos (ETFs) / 24 mos (FoFs)</td>
+                <td>Gold allocation under TY 2026–27 SGB rules</td>
+              </tr>
+              <tr>
+                <td><strong>Share Buybacks</strong></td>
+                <td><span class="badge-green">Capital Gains Tax (12.5% vs 30% Slab)</span></td>
+                <td>12.5% LTCG &gt; 12 mos + ₹1.25L annual exemption</td>
+                <td>Lower tax than dividend slab rate</td>
+              </tr>
+              <tr>
+                <td><strong>PPF &amp; Sukanya (SSY)</strong></td>
+                <td><span class="badge-green">100% Tax-Free Maturity &amp; Interest (EEE)</span></td>
+                <td>7.1%–8.2% p.a. | Zero tax on interest &amp; maturity</td>
+                <td>Guaranteed tax-free debt</td>
+              </tr>
+              <tr>
+                <td><strong>Bank Fixed Deposit (FD)</strong></td>
+                <td><span class="badge-gray">None (Taxed at full slab rate)</span></td>
+                <td>6.5%–7.25% | Taxed yearly at full slab rate + 4% cess</td>
                 <td>Emergency fund only</td>
-              </tr>
-              <tr>
-                <td><strong>PPF</strong></td>
-                <td><span class="badge-gray">No</span></td>
-                <td>7.1% p.a. | 100% Tax-Free (EEE)</td>
-                <td>Safe long-term debt</td>
               </tr>
             </tbody>
           </table>
@@ -192,8 +204,8 @@
 
     <section class="card mt-24">
       <div class="card-header">
-        <h2>5. Saved Tax Calculation History (Database Records)</h2>
-        <p>Automatically stored in your personal account.</p>
+        <h2>5. Past Tax Calculations</h2>
+        <p>Saved privately in your personal account.</p>
       </div>
       <div class="table-responsive">
         <table class="data-table">
@@ -202,7 +214,7 @@
               <th>Date (UTC)</th>
               <th>Profile</th>
               <th>Gross Salary</th>
-              <th>80CCD(2) NPS</th>
+              <th>Employer NPS</th>
               <th>Net Taxable</th>
               <th>Total Tax</th>
               <th>Effective Rate</th>
