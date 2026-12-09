@@ -212,6 +212,7 @@ def calculate_new_regime_tax(employment_type, gross_salary, basic_salary, employ
 
     net_taxable = max(0.0, total_gross - standard_deduction - nps_deduction)
 
+    # Income-tax Act, 2025 Default New Tax Regime Slabs (Tax Year 2026-27)
     slabs = [
         (0, 400000, 0.00, "Up to ₹4,00,000"),
         (400000, 800000, 0.05, "₹4,00,001 – ₹8,00,000"),
@@ -246,11 +247,12 @@ def calculate_new_regime_tax(employment_type, gross_salary, basic_salary, employ
                 "tax": 0.0
             })
 
-    rebate_87a = 0.0
+    # Section 156 Rebate (Income-tax Act, 2025; formerly Sec 87A) & Marginal Relief
+    rebate_156 = 0.0
     marginal_relief = 0.0
     if net_taxable <= 1200000.0:
-        rebate_87a = min(slab_tax, 60000.0)
-        tax_after_rebate = max(0.0, slab_tax - rebate_87a)
+        rebate_156 = min(slab_tax, 60000.0)
+        tax_after_rebate = max(0.0, slab_tax - rebate_156)
     else:
         excess_income = net_taxable - 1200000.0
         if slab_tax > excess_income:
@@ -280,7 +282,7 @@ def calculate_new_regime_tax(employment_type, gross_salary, basic_salary, employ
         "nps_deduction": round(nps_deduction, 2),
         "net_taxable_income": round(net_taxable, 2),
         "slab_tax": round(slab_tax, 2),
-        "rebate_87a": round(rebate_87a, 2),
+        "rebate_87a": round(rebate_156, 2),
         "marginal_relief": round(marginal_relief, 2),
         "surcharge": round(surcharge, 2),
         "cess": round(cess, 2),
@@ -353,50 +355,66 @@ def api_history():
 
 
 def get_investment_comparison(marginal_rate):
-    slab = marginal_rate if marginal_rate > 0 else 10.0
+    slab = marginal_rate if marginal_rate > 0 else 15.0
     fd_pretax = 7.0
     fd_posttax = round(fd_pretax * (1 - (slab * 1.04 / 100.0)), 2)
 
     return [
         {
-            "instrument": "Employer NPS (Sec 80CCD(2))",
-            "new_regime_deduction": "YES (Up to 14% of Basic)",
+            "instrument": "Employer NPS (New Regime Deduction)",
+            "new_regime_deduction": "YES (Up to 14% of Basic + DA)",
             "expected_return": "9% – 11% p.a.",
             "return_taxation": "60% corpus tax-free at 60; 40% annuity",
             "post_tax_edge": "Best for Upfront Tax Reduction",
-            "best_for": "Salaried employees in 15%–30% tax slabs"
+            "best_for": "Salaried employees in 15%–30% slabs"
         },
         {
-            "instrument": "Equity Mutual Fund SIP",
-            "new_regime_deduction": "No (80C not in New Regime)",
+            "instrument": "Equity Mutual Fund SIP & Direct Stocks",
+            "new_regime_deduction": "No (Upfront 80C excluded)",
             "expected_return": "12% – 15% p.a.",
-            "return_taxation": "LTCG > 1 yr: ₹1.25L/yr FREE, then 12.5%",
+            "return_taxation": "12.5% LTCG > 12 mos; ₹1.25L/yr FREE (harvest annually)",
             "post_tax_edge": "~11.2% – 13.8% effective return",
-            "best_for": "Best Overall Wealth + Post-Tax Efficiency"
+            "best_for": "Long-term wealth + annual ₹1.25L tax harvesting"
         },
         {
-            "instrument": "ELSS Tax-Saver Mutual Fund",
-            "new_regime_deduction": "No (Only gives 80C in Old Regime)",
-            "expected_return": "12% – 14% p.a.",
-            "return_taxation": "LTCG > 1 yr: ₹1.25L/yr FREE, then 12.5%",
-            "post_tax_edge": "Same tax as regular equity SIP, 3-yr lock-in",
-            "best_for": "Not needed under New Regime; pick flexi-cap SIP"
+            "instrument": "Arbitrage Mutual Funds (FD Alternative)",
+            "new_regime_deduction": "No",
+            "expected_return": "6.5% – 7.5% p.a.",
+            "return_taxation": "20% STCG (<1 yr); 12.5% LTCG (>1 yr, ₹1.25L/yr FREE)",
+            "post_tax_edge": "Beats Bank FDs by 1.2%–1.8% post-tax",
+            "best_for": "Parking short/medium-term cash in 20%–30% slabs"
         },
         {
-            "instrument": "Fixed Deposit (FD)",
+            "instrument": "Gold ETFs / Gold Mutual Funds",
+            "new_regime_deduction": "No",
+            "expected_return": "Tracks Gold Price",
+            "return_taxation": "12.5% LTCG after 12 mos (ETFs) or 24 mos (FoFs)",
+            "post_tax_edge": "Superior to secondary-market SGBs (no longer tax-free)",
+            "best_for": "Gold allocation under TY 2026–27 SGB rules"
+        },
+        {
+            "instrument": "Shares in Company Buybacks",
+            "new_regime_deduction": "No",
+            "expected_return": "Market Gains",
+            "return_taxation": "Taxed as Capital Gains (12.5% LTCG > 12 mos + ₹1.25L free)",
+            "post_tax_edge": "Much lower tax than dividends (which hit 30% slab)",
+            "best_for": "Equity shareholders participating in tender buybacks"
+        },
+        {
+            "instrument": "PPF & Sukanya Samriddhi (SSY)",
+            "new_regime_deduction": "No (Interest & maturity tax-free)",
+            "expected_return": "7.1% – 8.2% p.a. (Govt backed)",
+            "return_taxation": "100% Tax-Free (Exempt-Exempt-Exempt)",
+            "post_tax_edge": "7.1%–8.2% tax-free (beats FD for 20%–30% slabs)",
+            "best_for": "Risk-free guaranteed debt corpus"
+        },
+        {
+            "instrument": "Bank Fixed Deposit (FD)",
             "new_regime_deduction": "No",
             "expected_return": "6.5% – 7.25% p.a.",
-            "return_taxation": f"Taxed yearly at your {int(slab)}% slab + 4% cess",
-            "post_tax_edge": f"~{fd_posttax}% post-tax (often below inflation)",
-            "best_for": "Emergency fund only (3–6 months expenses)"
-        },
-        {
-            "instrument": "Public Provident Fund (PPF)",
-            "new_regime_deduction": "No (Maturity interest is tax-free)",
-            "expected_return": "7.1% p.a. (Govt backed)",
-            "return_taxation": "100% Tax-Free (EEE status)",
-            "post_tax_edge": "7.1% tax-free (beats FD for 20–30% slabs)",
-            "best_for": "Safe debt allocation for high-slab taxpayers"
+            "return_taxation": f"Taxed yearly at full {int(slab)}% slab + 4% cess",
+            "post_tax_edge": f"~{fd_posttax}% post-tax",
+            "best_for": "Immediate emergency fund only"
         }
     ]
 
@@ -406,37 +424,67 @@ def generate_fallback_advice(user_message, latest_tax):
 
     if any(word in msg for word in ["company", "firm", "llp", "corporate", "partnership", "business gst"]):
         return (
-            "I am strictly designed for **Indian Salaried Employees and Individual Taxpayers** under the New Tax Regime. "
-            "Corporate, partnership firm, and LLP taxation are outside my scope."
+            "I am strictly designed for **Indian Salaried Employees and Individual Taxpayers** under the "
+            "**Income-tax Act, 2025 (Tax Year 2026–27)**. Corporate, partnership firm, and LLP taxation are outside my scope."
         )
 
-    gross = latest_tax.get("gross_salary", 1500000) if latest_tax else 1500000
-    net_taxable = latest_tax.get("net_taxable_income", 1425000) if latest_tax else 1425000
-    tax = latest_tax.get("total_tax", 97500) if latest_tax else 97500
+    gross = latest_tax.get("gross_salary", 1550000) if latest_tax else 1550000
+    net_taxable = latest_tax.get("net_taxable_income", 1435000) if latest_tax else 1435000
+    tax = latest_tax.get("total_tax", 99060) if latest_tax else 99060
     slab = latest_tax.get("marginal_slab_rate", 15.0) if latest_tax else 15.0
-    nps_save = latest_tax.get("potential_nps_tax_saving", 0.0) if latest_tax else 13104
+    nps_save = latest_tax.get("potential_nps_tax_saving", 0.0) if latest_tax else 4056
+    fd_post = round(7.0 * (1 - (slab * 1.04 / 100.0)), 2)
 
-    if any(k in msg for k in ["sip", "mutual", "fd", "fixed deposit", "compare", "best"]):
-        fd_post = round(7.0 * (1 - (slab * 1.04 / 100.0)), 2)
+    if any(k in msg for k in ["arb", "arbitrage"]):
         return (
-            f"Based on your profile (Net Taxable Income: **₹{net_taxable:,.0f}**, Marginal Slab: **{int(slab)}%** under the New Tax Regime):\n\n"
-            f"1. **Why traditional 80C (ELSS / Tax-Saver FD) doesn't cut tax here:** Under the New Tax Regime (FY 2026–27), Section 80C deductions are not available. Investing in an ELSS or 5-year FD will **not** lower your ₹{tax:,.0f} income tax.\n"
-            f"2. **SIP (Equity Mutual Funds) vs. Fixed Deposit (FD):**\n"
-            f"   • **Fixed Deposit (~7% return):** Interest is added to your income and taxed at **{int(slab)}% + 4% cess**, leaving you with just **~{fd_post}% post-tax**.\n"
-            f"   • **Equity Mutual Fund SIP (~12–14% return):** Held over 1 year, gains up to **₹1.25 Lakh/year are 100% tax-free**, and gains above that are taxed at only **12.5% LTCG**.\n"
-            f"3. **Best Action Plan for You:**\n"
-            f"   • **Step 1 (Direct Tax Cut):** Ask HR to allocate up to **14% of Basic Salary** into **Employer NPS (Section 80CCD(2))** — this is deductible in the New Regime and can save you up to **₹{nps_save:,.0f}** in tax.\n"
-            f"   • **Step 2 (Best Growth Investment):** Route monthly surplus into a diversified **Nifty 50 / Flexi-Cap Mutual Fund SIP** instead of FDs, and harvest ₹1.25L of LTCG tax-free every financial year."
+            f"For your **{int(slab)}% marginal tax slab** under **Tax Year 2026–27**, **Arbitrage Mutual Funds** are much more tax-efficient than Bank FDs:\n\n"
+            f"• **Bank FD (~7.0% pre-tax):** Taxed every year at your full **{int(slab)}% slab + 4% cess**, leaving only **~{fd_post}% post-tax**.\n"
+            f"• **Arbitrage Mutual Fund (~6.5%–7.5% return):** Taxed as equity—**20% STCG** if redeemed within 12 months, and just **12.5% LTCG** after 12 months (with your first **₹1.25 lakh/year 100% tax-free**)."
+        )
+
+    if any(k in msg for k in ["gold", "sgb", "sovereign"]):
+        return (
+            "Under the **Tax Year 2026–27** rules, capital gains tax exemption on Sovereign Gold Bond (SGB) redemption applies **strictly to original subscribers**—secondary-market SGB purchases now attract capital gains tax.\n\n"
+            "• **Better Alternative:** Invest in **Gold ETFs** (12.5% LTCG after **12 months**) or **Gold Mutual Funds / FoFs** (12.5% LTCG after **24 months**) for full liquidity without paying your slab rate."
+        )
+
+    if any(k in msg for k in ["buyback", "dividend", "share"]):
+        return (
+            "Under **Tax Year 2026–27** rules, proceeds from tendering shares in a **company buyback** are taxed as **Capital Gains** rather than dividend income:\n\n"
+            "• **Buyback Advantage:** If you held the shares for over **12 months**, buyback gains qualify for the **12.5% LTCG** rate plus your **₹1.25 lakh annual exemption**, instead of being taxed at your full **{int(slab)}%** income slab like dividends."
+        )
+
+    if any(k in msg for k in ["hra", "rent", "bengaluru", "bangalore", "hyderabad", "pune", "ahmedabad", "metro"]):
+        return (
+            "Under **Income-tax Rules, 2026**, **Bengaluru, Hyderabad, Pune, and Ahmedabad** are now classified as metro cities alongside Mumbai, Delhi, Chennai, and Kolkata—allowing a **50% of Basic Salary HRA exemption**.\n\n"
+            "• **Important Regime Rule:** HRA exemption is available **only if you opt out into the Old Tax Regime**. Under the default **New Tax Regime (TY 2026–27)** calculated above, HRA is not deductible, but you receive the **₹75,000 Standard Deduction**, **₹60,000 Rebate (up to ₹12L taxable income)**, and **14% Employer NPS deduction**."
+        )
+
+    if any(k in msg for k in ["form", "130", "124", "16", "12bb", "itr", "deadline", "return", "filing"]):
+        return (
+            "Key compliance updates under the **Income-tax Act, 2025 & Rules, 2026 (Tax Year 2026–27)**:\n\n"
+            "• **Single Tax Year:** Previous Year and Assessment Year are merged into **Tax Year (TY) 2026–27** (April 1, 2026 – March 31, 2027).\n"
+            "• **Renumbered Forms:** **Form 130** replaces Form 16 (Salary TDS Certificate), **Form 124** replaces Form 12BB (Investment Declaration), and **Form 44** replaces Form 67 (Foreign Tax Credit).\n"
+            "• **Extended Revised Return:** You can file a revised ITR up to **March 31** (with a nominal fee), and updated returns (**ITR-U**) are permitted even after reassessment starts by paying an additional 10% tax."
+        )
+
+    if any(k in msg for k in ["sip", "mutual", "fd", "fixed deposit", "compare", "best", "invest"]):
+        return (
+            f"Based on your TY 2026–27 profile (Net Taxable Income: **₹{net_taxable:,.0f}**, Marginal Slab: **{int(slab)}%**):\n\n"
+            f"1. **Direct Tax Cut (Employer NPS):** Allocate up to **14% of Basic Salary** to Employer NPS—deductible in the New Regime, saving up to **₹{nps_save:,.0f}** extra tax.\n"
+            f"2. **Equity Mutual Fund SIPs & Tax Harvesting:** Held over 12 months, gains are taxed at **12.5% LTCG** with your first **₹1.25 lakh/year 100% tax-free** (sell & reinvest up to ₹1.25L profit each March to reset cost).\n"
+            f"3. **Arbitrage Funds vs. Bank FDs:** Bank FD interest (~7%) shrinks to **~{fd_post}% post-tax** at your {int(slab)}% slab, whereas **Arbitrage Mutual Funds** qualify for 12.5% LTCG + ₹1.25L exemption after 12 months.\n"
+            f"4. **Gold ETFs & PPF/SSY:** Use **Gold ETFs** (12.5% LTCG after 12 mos) instead of secondary-market SGBs, and **PPF / SSY** (7.1%–8.2% EEE tax-free) for safe long-term debt."
         )
 
     return (
-        f"Here is your personalized **New Tax Regime (FY 2026–27)** optimization summary:\n\n"
-        f"• **Your Recorded Gross Income:** ₹{gross:,.0f} | **Estimated Tax:** ₹{tax:,.0f}\n"
-        f"• **How to legally reduce your tax in the New Regime:**\n"
-        f"  1. **Employer NPS (Section 80CCD(2)):** Deductible up to **14% of Basic + DA** (potential extra tax saving of **₹{nps_save:,.0f}** on your profile).\n"
-        f"  2. **EPF Employer Contribution:** Up to 12% of Basic is tax-exempt (within the ₹7.5L combined cap).\n"
-        f"  3. **Tax-Efficient Investing (SIP vs FD):** Switch excess FD money into **Equity Mutual Fund SIPs** to enjoy ₹1.25L/year tax-free LTCG instead of paying {int(slab)}% slab tax on FD interest.\n\n"
-        f"Ask me to **compare SIP vs FD vs NPS** in detail for your exact monthly investment budget!"
+        f"Here is your **Tax Year (TY) 2026–27** optimization summary under the **Income-tax Act, 2025**:\n\n"
+        f"• **Recorded Gross Income:** ₹{gross:,.0f} | **Estimated Tax:** ₹{tax:,.0f} (Marginal Slab: **{int(slab)}%**)\n"
+        f"• **Top Tax-Saving Moves in the New Regime:**\n"
+        f"  1. **Employer NPS (up to 14% of Basic):** Can cut your tax bill by up to **₹{nps_save:,.0f}**.\n"
+        f"  2. **Arbitrage Funds over Bank FDs:** Avoid paying {int(slab)}% slab tax on FD interest (~{fd_post}% post-tax); use Arbitrage Funds for 12.5% LTCG + ₹1.25L annual exemption after 1 year.\n"
+        f"  3. **Equity SIPs, Buybacks & Gold ETFs:** Harvest ₹1.25L/year of tax-free LTCG each March and use Gold ETFs instead of secondary-market SGBs.\n\n"
+        f"Ask me about **Arbitrage Funds vs FD**, **Gold ETFs vs SGB**, **Bengaluru/Pune 50% HRA**, or **Form 130 & Form 124**!"
     )
 
 
@@ -475,13 +523,18 @@ def api_chat():
     if GEMINI_API_KEY:
         system_prompt = (
             "You are TaxWise AI, an expert Indian Personal Tax & Wealth Advisor strictly for salaried employees "
-            "and individual taxpayers (never firms, companies, or LLPs). Always base tax advice on the Indian "
-            "New Tax Regime for FY 2026-27 (AY 2027-28): Slabs 0-4L Nil, 4-8L 5%, 8-12L 10%, 12-16L 15%, 16-20L 20%, "
-            "20-24L 25%, >24L 30%; ₹75,000 Standard Deduction; Section 87A rebate up to ₹12L taxable income (zero tax "
-            "up to ₹12.75L salary); Section 80CCD(2) Employer NPS deduction up to 14% of Basic+DA; 4% Cess. "
-            "Clarify that Section 80C (ELSS, 5-yr FD, PPF) gives NO upfront deduction in the New Regime, so compare "
-            "SIP/Mutual Funds, FD, NPS, and PPF on post-tax returns (Equity LTCG ₹1.25L/yr exempt then 12.5% vs FD "
-            "taxed at marginal slab rate) and recommend the best option clearly in INR (₹)."
+            "and individual taxpayers (never firms, companies, or LLPs). Base all advice on the Income-tax Act, 2025 "
+            "and Income-tax Rules, 2026 for Tax Year (TY) 2026-27 (single Tax Year replacing PY/AY): "
+            "New Regime slabs 0-4L Nil, 4-8L 5%, 8-12L 10%, 12-16L 15%, 16-20L 20%, 20-24L 25%, >24L 30%; "
+            "₹75,000 Standard Deduction; Section 156 rebate up to ₹60,000 for resident individuals up to ₹12L taxable "
+            "income (zero tax up to ₹12.75L salary, not applicable to special-rate capital gains); Employer NPS deduction "
+            "up to 14% of Basic+DA; 4% Cess. Include these TY 2026-27 rules when relevant: Form 130 replaces Form 16, "
+            "Form 124 replaces Form 12BB, Form 44 replaces Form 67; revised ITR deadline extended to March 31; "
+            "Bengaluru, Hyderabad, Pune, and Ahmedabad now get 50% HRA metro status (only if opting for Old Regime); "
+            "Equity Mutual Funds & stocks have 12.5% LTCG >12 mos with ₹1.25L/yr tax-free harvesting; Arbitrage Funds "
+            "beat FDs via 20% STCG (<1 yr) and 12.5% LTCG (>1 yr + ₹1.25L exemption); Share buybacks are taxed as "
+            "Capital Gains (12.5% LTCG >12 mos) instead of dividend slab rates; PPF & SSY remain 100% EEE tax-free; "
+            "and Gold ETFs (12.5% LTCG after 12 mos) beat secondary-market SGBs which lost maturity tax exemption."
         )
         profile_context = (
             f"User's Latest Tax Profile: {json.dumps(latest_tax)}"

@@ -51,8 +51,8 @@ async function calculateTax(event) {
 
   document.getElementById('deduction-strip').innerHTML = `
     Standard Deduction: <strong>${formatINR(data.standard_deduction)}</strong> |
-    80CCD(2) NPS: <strong>${formatINR(data.nps_deduction)}</strong> |
-    87A Rebate: <strong>${formatINR(data.rebate_87a)}</strong> |
+    Employer NPS: <strong>${formatINR(data.nps_deduction)}</strong> |
+    Sec 156 Rebate: <strong>${formatINR(data.rebate_87a)}</strong> |
     4% Cess: <strong>${formatINR(data.cess)}</strong>
   `;
 
@@ -128,7 +128,7 @@ async function sendChatMessage(event) {
   const chatWindow = document.getElementById('chat-window');
   const loadingDiv = document.createElement('div');
   loadingDiv.className = 'msg ai';
-  loadingDiv.textContent = 'Analyzing your tax profile...';
+  loadingDiv.textContent = 'Analyzing your TY 2026–27 tax profile...';
   chatWindow.appendChild(loadingDiv);
   chatWindow.scrollTop = chatWindow.scrollHeight;
 
