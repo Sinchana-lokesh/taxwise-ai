@@ -3,119 +3,245 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TaxWise AI — Income-tax Act, 2025 (TY 2026–27) Advisor</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <title>TaxWise AI — Sign In & Personalized Tax Advisory</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="auth-body">
-  <div class="auth-wrapper">
-    <div class="auth-brand">
-      <div class="brand-badge">TAX YEAR (TY) 2026–27 • INCOME-TAX ACT, 2025</div>
-      <h1>TaxWise <span>AI</span></h1>
-      <p>Smart Indian Income Tax Calculator & AI Wealth Advisor built exclusively for <strong>Salaried Employees & Individuals</strong>.</p>
-      <ul class="feature-highlights">
-        <li>✓ Zero tax up to ₹12.75 Lakh gross salary (₹75k Std. Deduction + Sec 156 Rebate)</li>
-        <li>✓ Employer NPS deduction (up to 14% Basic) & Form 130 / Form 124 guidance</li>
-        <li>✓ AI Advisor comparing Equity SIPs, Arbitrage Funds, Gold ETFs, Buybacks & PPF</li>
-      </ul>
-    </div>
 
-    <div class="auth-card">
-      <div class="auth-tabs">
-        <button id="tab-login" class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
-        <button id="tab-register" class="tab-btn" onclick="switchAuthTab('register')">Create Account</button>
+  <div class="auth-layout">
+    <!-- Left Column: Brand & Value Proposition -->
+    <aside class="auth-hero">
+      <div class="auth-hero-inner">
+        <div class="auth-brand-row">
+          <div class="auth-logo-mark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+              <polyline points="16 7 22 7 22 13"></polyline>
+            </svg>
+          </div>
+          <span class="auth-brand-name">TaxWise AI</span>
+        </div>
+
+        <div class="auth-act-pill">
+          <span class="pulse-dot"></span>
+          <span>INCOME-TAX ACT, 2025 • PERSONALIZED TAX ENGINE</span>
+        </div>
+
+        <h1 class="auth-hero-title">
+          Smarter Tax Planning &amp; AI Wealth Advisory.
+        </h1>
+        <p class="auth-hero-subtitle">
+          Smart Indian Income Tax Calculator &amp; AI Wealth Advisor built exclusively for
+          <strong>Salaried Employees &amp; Individuals</strong>.
+        </p>
+
+        <ul class="auth-feature-list">
+          <li class="auth-feature-item">
+            <span class="check-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <span>Zero tax up to <strong>₹12.75 Lakh</strong> gross salary (₹75k Std. Deduction + Sec 156 Rebate)</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="check-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <span>Employer NPS deduction (up to 14% Basic) &amp; <strong>Form 130 / Form 124</strong> guidance</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="check-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <span>AI Advisor comparing <strong>Equity SIPs, Arbitrage Funds, Gold ETFs, Buybacks &amp; PPF</strong></span>
+          </li>
+        </ul>
       </div>
 
-      <div id="auth-alert" class="alert hidden"></div>
+      <div class="auth-hero-footer">
+        <div class="auth-stat-chip">
+          <strong>Old vs New</strong>
+          <span>Regime Engine</span>
+        </div>
+        <div class="auth-stat-chip">
+          <strong>What-If</strong>
+          <span>Tax Simulator</span>
+        </div>
+        <div class="auth-stat-chip">
+          <strong>Explainable</strong>
+          <span>AI Insights</span>
+        </div>
+      </div>
+    </aside>
 
-      <form id="login-form" onsubmit="handleLogin(event)">
-        <div class="form-group">
-          <label>Email Address</label>
-          <input type="email" id="login-email" placeholder="you@example.com" required />
+    <!-- Right Column: Interactive Login / Register Card -->
+    <main class="auth-main">
+      <div class="auth-card">
+        <div class="auth-card-header">
+          <h2 id="auth-heading">Welcome back</h2>
+          <p id="auth-subheading">Sign in to access your tax comparison dashboard and AI advisor.</p>
         </div>
-        <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="login-password" placeholder="••••••••" required />
-        </div>
-        <button type="submit" class="btn-primary full-width">Sign In to Dashboard</button>
-      </form>
 
-      <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
-        <div class="form-group">
-          <label>Full Name</label>
-          <input type="text" id="reg-name" placeholder="Aarav Sharma" required />
+        {% if error %}
+        <div class="auth-alert error">{{ error }}</div>
+        {% endif %}
+        {% if message %}
+        <div class="auth-alert success">{{ message }}</div>
+        {% endif %}
+
+        <!-- Segmented Tab Switcher -->
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab-btn active" id="tab-btn-login" onclick="switchAuthMode('login')">
+            Sign In
+          </button>
+          <button type="button" class="auth-tab-btn" id="tab-btn-register" onclick="switchAuthMode('register')">
+            Create Account
+          </button>
         </div>
-        <div class="form-group">
-          <label>Taxpayer Category (Individuals Only)</label>
-          <select id="reg-type" required>
-            <option value="salaried">Salaried Employee</option>
-            <option value="individual">Individual / Freelancer (Non-Firm)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Email Address</label>
-          <input type="email" id="reg-email" placeholder="aarav@example.com" required />
-        </div>
-        <div class="form-group">
-          <label>Password (min 6 characters)</label>
-          <input type="password" id="reg-password" minlength="6" placeholder="Create strong password" required />
-        </div>
-        <button type="submit" class="btn-primary full-width">Create Free Account</button>
-      </form>
-    </div>
+
+        <!-- PANEL 1: LOGIN FORM -->
+        <form id="form-login" class="auth-form active" method="POST" action="/login">
+          <input type="hidden" name="action" value="login" />
+
+          <div class="auth-field">
+            <label for="login-email">Email Address</label>
+            <input
+              type="email"
+              id="login-email"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <div class="auth-label-row">
+              <label for="login-password">Password</label>
+            </div>
+            <div class="password-input-wrap">
+              <input
+                type="password"
+                id="login-password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" class="toggle-pw-btn" onclick="togglePassword('login-password', this)" aria-label="Show password">
+                Show
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="auth-submit-btn">
+            <span>Sign In to Dashboard</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </form>
+
+        <!-- PANEL 2: CREATE ACCOUNT FORM -->
+        <form id="form-register" class="auth-form" method="POST" action="/login">
+          <input type="hidden" name="action" value="register" />
+
+          <div class="auth-field">
+            <label for="reg-name">Full Name</label>
+            <input
+              type="text"
+              id="reg-name"
+              name="full_name"
+              placeholder="e.g., Sadhana S B"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="reg-category">Taxpayer Category (Individuals Only)</label>
+            <select id="reg-category" name="taxpayer_category" required>
+              <option value="salaried">Salaried Employee</option>
+              <option value="self_employed">Self-Employed / Professional</option>
+            </select>
+          </div>
+
+          <div class="auth-field">
+            <label for="reg-email">Email Address</label>
+            <input
+              type="email"
+              id="reg-email"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="reg-password">Password (min 6 characters)</label>
+            <div class="password-input-wrap">
+              <input
+                type="password"
+                id="reg-password"
+                name="password"
+                minlength="6"
+                placeholder="Create a strong password"
+                autocomplete="new-password"
+                required
+              />
+              <button type="button" class="toggle-pw-btn" onclick="togglePassword('reg-password', this)" aria-label="Show password">
+                Show
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="auth-submit-btn">
+            <span>Create Free Account</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </form>
+
+        <p class="auth-privacy-note">
+          Protected with session encryption. Educational tax estimates based on Indian Income Tax slabs.
+        </p>
+      </div>
+    </main>
   </div>
 
   <script>
-    function switchAuthTab(tab) {
-      document.getElementById('auth-alert').classList.add('hidden');
-      if (tab === 'login') {
-        document.getElementById('tab-login').classList.add('active');
-        document.getElementById('tab-register').classList.remove('active');
-        document.getElementById('login-form').classList.remove('hidden');
-        document.getElementById('register-form').classList.add('hidden');
-      } else {
-        document.getElementById('tab-register').classList.add('active');
-        document.getElementById('tab-login').classList.remove('active');
-        document.getElementById('register-form').classList.remove('hidden');
-        document.getElementById('login-form').classList.add('hidden');
-      }
+    function switchAuthMode(mode) {
+      const isLogin = mode === 'login';
+      document.getElementById('tab-btn-login').classList.toggle('active', isLogin);
+      document.getElementById('tab-btn-register').classList.toggle('active', !isLogin);
+      document.getElementById('form-login').classList.toggle('active', isLogin);
+      document.getElementById('form-register').classList.toggle('active', !isLogin);
+
+      document.getElementById('auth-heading').textContent = isLogin
+        ? 'Welcome back'
+        : 'Create your tax profile';
+      document.getElementById('auth-subheading').textContent = isLogin
+        ? 'Sign in to access your tax comparison dashboard and AI advisor.'
+        : 'Set up your individual taxpayer profile in under 30 seconds.';
     }
 
-    function showAlert(msg, isError = true) {
-      const box = document.getElementById('auth-alert');
-      box.textContent = msg;
-      box.className = isError ? 'alert alert-error' : 'alert alert-success';
-    }
-
-    async function handleLogin(e) {
-      e.preventDefault();
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: document.getElementById('login-email').value,
-          password: document.getElementById('login-password').value
-        })
-      });
-      const data = await res.json();
-      if (res.ok) window.location.href = data.redirect;
-      else showAlert(data.error || 'Login failed');
-    }
-
-    async function handleRegister(e) {
-      e.preventDefault();
-      const res = await fetch('/api/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          full_name: document.getElementById('reg-name').value,
-          employment_type: document.getElementById('reg-type').value,
-          email: document.getElementById('reg-email').value,
-          password: document.getElementById('reg-password').value
-        })
-      });
-      const data = await res.json();
-      if (res.ok) window.location.href = data.redirect;
-      else showAlert(data.error || 'Registration failed');
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? 'Hide' : 'Show';
     }
   </script>
 </body>
