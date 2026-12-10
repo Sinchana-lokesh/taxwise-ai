@@ -4,7 +4,6 @@ from flask import Flask, render_template, request, redirect, url_for, session, j
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "taxwise-ai-secret-key")
 
-# In-memory store per logged-in user (persists across requests on Render/Gunicorn worker)
 USER_TAX_PROFILES = {}
 
 
@@ -74,16 +73,15 @@ def chat_advisor():
     profile = payload.get("profile", {})
 
     gross_income = float(profile.get("grossIncome", 0))
-    sec80c = float(profile.get("annual80C", 0))
-    sec80d = float(profile.get("annual80D", 0))
-    nps = float(profile.get("annualNPS", 0))
+    eligible_nps = float(profile.get("eligibleNps", 0))
+    max_nps_cap = float(profile.get("maxNpsCap", 0))
+    total_corpus = float(profile.get("totalCorpus", 0))
     tax_report = profile.get("taxReport", {})
-    recommended = tax_report.get("recommended", "New Regime")
-    best_tax = float(tax_report.get("bestTax", 0))
+    net_taxable = float(tax_report.get("netTaxable", 0))
+    total_tax = float(tax_report.get("totalTax", 0))
     tax_saved = float(tax_report.get("taxSaved", 0))
     plans = profile.get("activePlans", [])
 
-    # Optional live Gemini integration when GEMINI_API_KEY is set in environment variables
     gemini_key = os.environ.get("GEMINI_API_KEY")
     if gemini_key:
         try:
@@ -92,14 +90,16 @@ def chat_advisor():
             genai.configure(api_key=gemini_key)
             model = genai.GenerativeModel("gemini-2.5-flash")
             prompt = (
-                "You are TaxWise AI, an explainable Indian Income Tax Planning & Advisory assistant. "
-                "Refer to the tax systems strictly as 'New Tax Regime' and 'Old Tax Regime' without citing "
-                "any financial year labels. Provide clear, structured guidance based on Indian Income Tax rules "
-                "(Sections 80C, 80D, 80CCD(1B), Standard Deduction, and Section 87A rebate). Include a brief "
-                "note that complex tax cases should be verified with a Chartered Accountant.\n"
-                f"User Profile: Gross Income=₹{gross_income:,.0f}, 80C=₹{sec80c:,.0f}, 80D=₹{sec80d:,.0f}, "
-                f"NPS 80CCD(1B)=₹{nps:,.0f}, Optimal Regime={recommended}, Estimated Tax=₹{best_tax:,.0f}, "
-                f"Active Investment Plans={plans}.\n"
+                "You are TaxWise AI, an explainable Indian Income Tax Planning & Wealth Advisory assistant. "
+                "Calculate and explain everything strictly under the New Tax Regime (do NOT mention Old Regime "
+                "or any financial year labels). Focus on New Tax Regime slabs, ₹75,000 Standard Deduction, "
+                "Employer NPS contribution under Section 80CCD(2) (up to 14% of Basic), Section 87A rebate "
+                "(zero tax up to ₹12,00,000 net taxable income / ₹12,75,000 gross salary), and tax-efficient "
+                "investments (Equity SIPs, PPF, Arbitrage & Gold ETFs). Include a brief note that complex cases "
+                "should be verified with a Chartered Accountant.\n"
+                f"User Profile: Gross Income=₹{gross_income:,.0f}, Net Taxable=₹{net_taxable:,.0f}, "
+                f"Eligible Employer NPS 80CCD(2)=₹{eligible_nps:,.0f}, Estimated New Regime Tax=₹{total_tax:,.0f}, "
+                f"Total Portfolio Corpus=₹{total_corpus:,.0f}, Active Plans={plans}.\n"
                 f"User Question: {user_message}"
             )
             response = model.generate_content(prompt)
@@ -107,29 +107,24 @@ def chat_advisor():
         except Exception:
             pass
 
-    # Deterministic Explainable Tax Advisory Fallback
-    gap_80c = max(0, 150000 - sec80c)
-    gap_80d = max(0, 50000 - sec80d)
-    gap_nps = max(0, 50000 - nps)
-
+    nps_gap = max(0, max_nps_cap - eligible_nps)
     plan_summary = "\n".join(
         [
             f"• {p.get('name')} [{p.get('category')}]: ₹{float(p.get('monthly', 0)) * 12:,.0f}/yr "
             f"(Corpus: ₹{float(p.get('value', 0)):,.0f})"
             for p in plans
         ]
-    ) or "• No active tax-saving plans recorded yet."
+    ) or "• No active investment plans recorded yet."
 
     reply = (
-        f"TaxWise AI Explainable Assessment:\n\n"
-        f"1. Regime Comparison:\n"
-        f"• Recommended Regime: {recommended} (Tax Liability: ₹{best_tax:,.0f} | Saves ₹{tax_saved:,.0f})\n\n"
-        f"2. Active Investment & Tax Plans:\n"
+        f"TaxWise AI New Tax Regime Assessment:\n\n"
+        f"1. New Regime Tax Computation:\n"
+        f"• Gross Income: ₹{gross_income:,.0f} | Net Taxable Income: ₹{net_taxable:,.0f}\n"
+        f"• New Regime Tax Payable: ₹{total_tax:,.0f} (Tax Relief Saved: ₹{tax_saved:,.0f})\n\n"
+        f"2. Active Investment & Tax-Advantaged Plans:\n"
         f"{plan_summary}\n\n"
-        f"3. Remaining Deduction Headroom (Old Regime):\n"
-        f"• Section 80C remaining: ₹{gap_80c:,.0f} (out of ₹1,50,000)\n"
-        f"• Section 80CCD(1B) NPS remaining: ₹{gap_nps:,.0f} (out of ₹50,000)\n"
-        f"• Section 80D Health remaining: ₹{gap_80d:,.0f} (out of ₹50,000)\n\n"
+        f"3. New Regime Optimization Opportunity:\n"
+        f"• Remaining Employer NPS Sec 80CCD(2) Headroom (14% Basic): ₹{nps_gap:,.0f}\n\n"
         f"Note: Automated estimates are for educational tax planning; consult a CA for complex filings."
     )
     return jsonify({"reply": reply})
