@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TaxWise AI — Personalized Tax Planning & Advisory System</title>
+  <title>TaxWise AI — New Regime Tax Planning & Wealth Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
@@ -483,11 +483,11 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Tax Planning & Portfolio Dashboard</h1>
-        <p class="page-subtitle">Rule-based regime comparison, personalized deduction analysis, and what-if tax simulation.</p>
+        <p class="page-subtitle">New Tax Regime computation, personalized wealth allocation, and what-if tax simulation.</p>
       </div>
       <div class="header-buttons">
         <button class="btn-secondary" onclick="openProfileModal()">Edit Income & Profile</button>
-        <button class="btn-secondary" onclick="openExpenseModal()">+ Log Deduction / Expense</button>
+        <button class="btn-secondary" onclick="openExpenseModal()">+ Log Receipt / Expense</button>
         <button class="btn-primary" onclick="openPlanModal()">+ Add Investment Plan</button>
       </div>
     </div>
@@ -509,37 +509,37 @@
 
         <div class="card">
           <div class="kpi-top">
-            <span class="kpi-label">Recommended Regime Tax</span>
+            <span class="kpi-label">Estimated Tax Liability</span>
             <div class="kpi-icon">&#9878;</div>
           </div>
-          <div class="kpi-value" id="kpi-best-tax">₹91,000</div>
+          <div class="kpi-value" id="kpi-best-tax">₹80,340</div>
           <div class="kpi-meta">
-            <span class="trend-badge" id="kpi-best-regime">New Regime</span>
-            <span id="kpi-effective-rate">6.3% effective rate</span>
+            <span class="trend-badge">New Regime</span>
+            <span id="kpi-effective-rate">5.5% effective rate</span>
           </div>
         </div>
 
         <div class="card">
           <div class="kpi-top">
-            <span class="kpi-label">Potential Tax Saved</span>
+            <span class="kpi-label">Tax Saved (Deductions & Rebate)</span>
             <div class="kpi-icon">&#8599;</div>
           </div>
-          <div class="kpi-value" id="kpi-tax-saved">₹48,360</div>
+          <div class="kpi-value" id="kpi-tax-saved">₹21,060</div>
           <div class="kpi-meta">
-            <span class="trend-badge" id="kpi-regime-delta">vs Alternate</span>
-            <span>regime optimization</span>
+            <span class="trend-badge" id="kpi-total-deductions">₹1,35,000</span>
+            <span>New Regime relief</span>
           </div>
         </div>
 
         <div class="card">
           <div class="kpi-top">
-            <span class="kpi-label">Total Portfolio & Tax Corpus</span>
+            <span class="kpi-label">Total Portfolio & Wealth Corpus</span>
             <div class="kpi-icon">&#9733;</div>
           </div>
           <div class="kpi-value" id="kpi-portfolio-value">₹4,85,000</div>
           <div class="kpi-meta">
-            <span class="trend-badge" id="kpi-annual-deductions">₹1,85,000</span>
-            <span>eligible deductions</span>
+            <span class="trend-badge" id="kpi-annual-sip">₹2,10,000/yr</span>
+            <span>active contributions</span>
           </div>
         </div>
       </div>
@@ -548,8 +548,8 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Tax Regime Comparison (Old vs. New Regime)</h2>
-              <p class="card-subtitle">Automated rule-based comparison of Gross Income, Taxable Income, and Final Tax Liability</p>
+              <h2 class="card-title">New Regime Income & Tax Breakdown</h2>
+              <p class="card-subtitle">Automated calculation of Gross Income, Eligible Deductions, Net Taxable Income, and Tax Payable</p>
             </div>
             <button class="link-action" onclick="switchTab('simulator', document.querySelector('[data-tab=simulator]'))">Open What-If Simulator &rarr;</button>
           </div>
@@ -560,8 +560,8 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Tax-Saving & Portfolio Split</h2>
-              <p class="card-subtitle">Distribution across 80C, 80D, NPS & wealth assets</p>
+              <h2 class="card-title">Portfolio & Tax-Advantaged Split</h2>
+              <p class="card-subtitle">Distribution across Employer NPS, Equity SIPs, PPF & ETFs</p>
             </div>
           </div>
           <div class="donut-wrapper">
@@ -578,8 +578,8 @@
       <div class="card" style="margin-bottom: 20px;">
         <div class="card-header" style="margin-bottom: 12px;">
           <div>
-            <h2 class="card-title">AI-Based Personalized Tax Recommendations (Explainable)</h2>
-            <p class="card-subtitle">Generated dynamically from your current income, active plans, and unused statutory deduction limits</p>
+            <h2 class="card-title">AI-Based Personalized Tax & Wealth Recommendations (Explainable)</h2>
+            <p class="card-subtitle">Generated dynamically from your New Regime income profile, Employer NPS headroom, and investment mix</p>
           </div>
           <button class="link-action" onclick="switchTab('advisor', document.querySelector('[data-tab=advisor]'))">Ask AI Advisor</button>
         </div>
@@ -590,8 +590,8 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Active Investment & Tax-Saving Plans</h2>
-              <p class="card-subtitle">User-configured SIPs & tax instruments feeding directly into tax calculations</p>
+              <h2 class="card-title">Active Investment & Tax-Advantaged Plans</h2>
+              <p class="card-subtitle">User-configured SIPs & Employer NPS plans feeding into your tax & wealth profile</p>
             </div>
             <button class="link-action" onclick="switchTab('plans', document.querySelector('[data-tab=plans]'))">Manage All Plans</button>
           </div>
@@ -600,7 +600,7 @@
               <thead>
                 <tr>
                   <th>Plan Name</th>
-                  <th>Tax Section</th>
+                  <th>Category / Tax Benefit</th>
                   <th>Annual Contribution</th>
                   <th>Current Corpus</th>
                   <th>Est. ROI</th>
@@ -614,8 +614,8 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Eligible Deductions & Receipts</h2>
-              <p class="card-subtitle">Logged insurance, rent & tax receipts</p>
+              <h2 class="card-title">Recorded Financial Receipts & Outflows</h2>
+              <p class="card-subtitle">Logged insurance, rent & annual expenses</p>
             </div>
             <button class="link-action" onclick="openExpenseModal()">+ Add Receipt</button>
           </div>
@@ -630,8 +630,8 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Interactive Tax-Impact Simulator ("What-If" Analysis)</h2>
-              <p class="card-subtitle">Adjust hypothetical deductions and investments below to observe real-time impact on Old vs. New Regime tax.</p>
+              <h2 class="card-title">Interactive New Regime Tax-Impact Simulator</h2>
+              <p class="card-subtitle">Adjust gross income, Employer NPS (Sec 80CCD(2)), and monthly SIPs to observe real-time New Regime tax & corpus impact.</p>
             </div>
             <button class="btn-secondary btn-sm" onclick="syncSimulatorWithActuals()">Reset to My Actuals</button>
           </div>
@@ -645,31 +645,17 @@
             </div>
             <div class="sim-slider-group">
               <div class="sim-slider-top">
-                <label for="sim-80c">Section 80C Investments (ELSS, PPF, EPF, LIC — Max ₹1,50,000)</label>
-                <span class="sim-val" id="sim-80c-val">₹1,20,000</span>
+                <label for="sim-nps">Employer NPS Contribution — Sec 80CCD(2) (Up to 14% of Basic)</label>
+                <span class="sim-val" id="sim-nps-val">₹60,000</span>
               </div>
-              <input type="range" id="sim-80c" min="0" max="150000" step="5000" value="120000" oninput="runSimulator()" />
+              <input type="range" id="sim-nps" min="0" max="250000" step="5000" value="60000" oninput="runSimulator()" />
             </div>
             <div class="sim-slider-group">
               <div class="sim-slider-top">
-                <label for="sim-80d">Section 80D Health Insurance (Self + Senior Parents — Max ₹75,000)</label>
-                <span class="sim-val" id="sim-80d-val">₹25,000</span>
+                <label for="sim-sip">Monthly Wealth SIP (Equity / Arbitrage / Gold / PPF)</label>
+                <span class="sim-val" id="sim-sip-val">₹12,500 / mo</span>
               </div>
-              <input type="range" id="sim-80d" min="0" max="75000" step="2500" value="25000" oninput="runSimulator()" />
-            </div>
-            <div class="sim-slider-group">
-              <div class="sim-slider-top">
-                <label for="sim-nps">Section 80CCD(1B) NPS Tier-I Contribution (Max ₹50,000)</label>
-                <span class="sim-val" id="sim-nps-val">₹0</span>
-              </div>
-              <input type="range" id="sim-nps" min="0" max="50000" step="2500" value="0" oninput="runSimulator()" />
-            </div>
-            <div class="sim-slider-group">
-              <div class="sim-slider-top">
-                <label for="sim-hra">HRA / Home Loan Sec 24(b) Exemptions (Old Regime)</label>
-                <span class="sim-val" id="sim-hra-val">₹1,20,000</span>
-              </div>
-              <input type="range" id="sim-hra" min="0" max="400000" step="10000" value="120000" oninput="runSimulator()" />
+              <input type="range" id="sim-sip" min="0" max="100000" step="2500" value="12500" oninput="runSimulator()" />
             </div>
           </div>
         </div>
@@ -677,8 +663,8 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Simulated Tax Outcome</h2>
-              <p class="card-subtitle">Side-by-side breakdown including 87A rebate & 4% cess</p>
+              <h2 class="card-title">New Tax Regime Slab Breakdown</h2>
+              <p class="card-subtitle">Step-by-step calculation including ₹75k Std. Deduction, Sec 87A rebate & 4% cess</p>
             </div>
           </div>
           <div id="sim-verdict-box" class="sim-verdict-box"></div>
@@ -692,8 +678,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Your Investment & Tax-Saving Plans</h2>
-            <p class="card-subtitle">Add, edit, or delete your SIPs, ELSS funds, PPF, NPS, and insurance plans. All tax calculations update automatically.</p>
+            <h2 class="card-title">Your Investment & Tax-Advantaged Plans</h2>
+            <p class="card-subtitle">Add, edit, or delete Employer NPS (Sec 80CCD(2)), Equity SIPs, PPF, and Gold/Arbitrage funds.</p>
           </div>
           <div class="header-buttons">
             <button class="btn-secondary" onclick="resetDemoData()">Reset Sample Profile</button>
@@ -705,7 +691,7 @@
             <thead>
               <tr>
                 <th>Plan Name</th>
-                <th>Tax / Asset Section</th>
+                <th>Category / Tax Benefit</th>
                 <th>Monthly SIP</th>
                 <th>Annual Contribution</th>
                 <th>Current Corpus</th>
@@ -725,21 +711,21 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">AI Tax Planning & Advisory Chatbot</h2>
-            <p class="card-subtitle">Ask questions about Old vs. New Tax Regime, Section 80C/80D/NPS gaps, or explainable tax calculations.</p>
+            <p class="card-subtitle">Ask questions about New Regime tax slabs, Employer NPS Sec 80CCD(2), or tax-efficient wealth plans.</p>
           </div>
           <div class="quick-prompts">
-            <button class="chip-btn" onclick="sendQuickPrompt('Which tax regime is better for me right now and why?')">Compare My Regimes</button>
-            <button class="chip-btn" onclick="sendQuickPrompt('How much unused Section 80C, 80D, and NPS limit do I have left?')">Check Unused Deductions</button>
-            <button class="chip-btn" onclick="sendQuickPrompt('Explain how my tax liability is calculated step by step')">Explain Tax Calculation</button>
+            <button class="chip-btn" onclick="sendQuickPrompt('Explain how my New Regime tax liability is calculated step by step')">Explain My Tax</button>
+            <button class="chip-btn" onclick="sendQuickPrompt('How can Employer NPS Sec 80CCD(2) reduce my New Regime tax?')">Optimize Employer NPS</button>
+            <button class="chip-btn" onclick="sendQuickPrompt('Analyze my Equity SIPs, PPF, and Gold/Arbitrage portfolio')">Analyze My Portfolio</button>
           </div>
         </div>
         <div class="chat-window" id="advisor-messages">
           <div class="chat-msg bot">
-            <div class="chat-bubble">Welcome to TaxWise AI! I am connected to your rule-based tax engine and active investment plans. Ask me to compare Old vs. New Tax Regimes or check your remaining deduction headroom.</div>
+            <div class="chat-bubble">Welcome to TaxWise AI! I am connected to your New Tax Regime engine and active investment plans. Ask me to break down your tax slabs, optimize Employer NPS (Sec 80CCD(2)), or review your portfolio.</div>
           </div>
         </div>
         <form class="chat-input-bar" onsubmit="handleChatSubmit(event, 'advisor-input', 'advisor-messages')">
-          <input type="text" id="advisor-input" placeholder="Ask about Old vs New regime, 80C investments, NPS tax savings..." required />
+          <input type="text" id="advisor-input" placeholder="Ask about New Regime slabs, Employer NPS 80CCD(2), or SIP growth..." required />
           <button type="submit" class="btn-primary">Send</button>
         </form>
       </div>
@@ -757,17 +743,17 @@
         <input type="hidden" id="planIndex" value="-1" />
         <div class="form-group">
           <label for="planName">Plan / Instrument Name</label>
-          <input type="text" id="planName" placeholder="e.g., Mirae Asset ELSS Tax Saver or PPF Account" required />
+          <input type="text" id="planName" placeholder="e.g., Corporate NPS Tier-I or Nifty 50 Index SIP" required />
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="planCategory">Tax Section / Category</label>
+            <label for="planCategory">Category / Tax Benefit</label>
             <select id="planCategory" required>
-              <option value="Section 80C">Section 80C (ELSS / PPF / EPF / LIC)</option>
-              <option value="Section 80D">Section 80D (Health Insurance)</option>
-              <option value="Section 80CCD(1B)">Section 80CCD(1B) (NPS Tier-I)</option>
-              <option value="Index / Equity">Wealth / Index SIP (Non-80C)</option>
-              <option value="Debt / FD">Debt / Liquid Reserve</option>
+              <option value="Employer NPS 80CCD(2)">Employer NPS 80CCD(2) (Tax Deductible)</option>
+              <option value="Equity / Index SIP">Equity / Index SIP (LTCG ₹1.25L Exempt)</option>
+              <option value="PPF (Tax-Free EEE)">PPF (Tax-Free EEE)</option>
+              <option value="Arbitrage / Gold ETF">Arbitrage / Gold ETF</option>
+              <option value="Debt / Liquid">Debt / Liquid Reserve</option>
             </select>
           </div>
           <div class="form-group">
@@ -793,26 +779,26 @@
     </div>
   </div>
 
-  <!-- MODAL 2: LOG DEDUCTION / EXPENSE -->
+  <!-- MODAL 2: LOG RECEIPT / EXPENSE -->
   <div class="modal-backdrop" id="expenseModal">
     <div class="modal">
       <div class="modal-header">
-        <h3 class="modal-title">Log Deduction / Receipt</h3>
+        <h3 class="modal-title">Log Financial Receipt</h3>
         <button class="close-modal" onclick="closeExpenseModal()">&times;</button>
       </div>
       <form onsubmit="handleSaveExpense(event)">
         <div class="form-group">
           <label for="expMerchant">Description / Receipt Title</label>
-          <input type="text" id="expMerchant" placeholder="e.g., Star Health Family Floater Premium" required />
+          <input type="text" id="expMerchant" placeholder="e.g., Family Health Insurance Premium" required />
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="expSection">Tax Tag</label>
+            <label for="expSection">Category</label>
             <select id="expSection">
-              <option value="Section 80D">Section 80D (Health)</option>
-              <option value="Section 80C">Section 80C (Tuition/LIC)</option>
-              <option value="HRA / Rent">HRA / Rent Receipt</option>
-              <option value="General Expense">General Living Expense</option>
+              <option value="Health & Insurance">Health & Insurance</option>
+              <option value="Rent / Housing">Rent / Housing</option>
+              <option value="Education / Upskilling">Education / Upskilling</option>
+              <option value="General Expense">General Expense</option>
             </select>
           </div>
           <div class="form-group">
@@ -844,13 +830,13 @@
           <div class="form-group">
             <label for="profEmployment">Taxpayer Category</label>
             <select id="profEmployment">
-              <option value="salaried">Salaried Individual</option>
+              <option value="salaried">Salaried Individual (₹75k Std. Ded)</option>
               <option value="self_employed">Self-Employed / Freelancer</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="profHra">Annual HRA / Sec 24(b) Exemption (₹)</label>
-            <input type="number" step="1000" min="0" id="profHra" required />
+            <label for="profBasicSalary">Annual Basic Salary (₹ — for 14% NPS cap)</label>
+            <input type="number" step="1000" min="0" id="profBasicSalary" required />
           </div>
         </div>
         <div class="modal-footer">
@@ -867,13 +853,13 @@
       <div class="floating-chat-header">
         <div>
           <strong>TaxWise AI Advisor</strong>
-          <div style="font-size:11px; opacity:0.85;">Live Tax Engine Connected</div>
+          <div style="font-size:11px; opacity:0.85;">New Regime Engine Connected</div>
         </div>
         <button class="close-modal" style="color:#fff;" onclick="toggleFloatingChat(false)">&times;</button>
       </div>
       <div class="floating-chat-messages" id="floating-chat-messages">
         <div class="chat-msg bot">
-          <div class="chat-bubble">Hi! Ask me to compare Old vs. New Tax Regime for your income or suggest 80C/80D/NPS tax savers.</div>
+          <div class="chat-bubble">Hi! Ask me to explain your New Regime tax slabs, Employer NPS Sec 80CCD(2) savings, or SIP projections.</div>
         </div>
       </div>
       <form class="floating-chat-form" onsubmit="handleChatSubmit(event, 'floating-chat-input', 'floating-chat-messages')">
