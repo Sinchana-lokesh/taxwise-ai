@@ -1,24 +1,33 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TaxWise AI — Sign In</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-      background: #F3F6F4;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #F3F6F4;
       color: #111827;
+      line-height: 1.5;
       min-height: 100vh;
     }
-    .layout {
-      display: grid;
-      grid-template-columns: 1.05fr 1fr;
+
+    .page-wrapper {
+      display: flex;
       min-height: 100vh;
+      width: 100%;
     }
-    /* Left Panel */
-    .hero {
+
+    /* Left Brand Panel */
+    .left-panel {
+      flex: 1.05;
       background: linear-gradient(155deg, #154734 0%, #0D2E22 100%);
       color: #FFFFFF;
       padding: 48px 52px;
@@ -26,173 +35,228 @@
       flex-direction: column;
       justify-content: space-between;
     }
-    .brand {
+
+    .brand-header {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-size: 20px;
-      font-weight: 700;
+      gap: 12px;
       margin-bottom: 32px;
     }
-    .logo-box {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
-      background: rgba(255,255,255,0.14);
-      display: grid;
-      place-items: center;
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
       color: #6EE7B7;
-      font-weight: 800;
     }
-    .pill {
+
+    .brand-title {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .tag-pill {
       display: inline-block;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       color: #A7F3D0;
       font-size: 11px;
       font-weight: 600;
-      letter-spacing: 0.05em;
-      padding: 5px 12px;
+      letter-spacing: 0.06em;
+      padding: 6px 12px;
       border-radius: 999px;
-      margin-bottom: 18px;
+      margin-bottom: 20px;
     }
-    .hero h1 {
+
+    .hero-heading {
       font-size: 34px;
+      font-weight: 700;
       line-height: 1.2;
       margin-bottom: 14px;
       max-width: 480px;
     }
-    .hero p {
+
+    .hero-text {
       font-size: 15px;
-      color: rgba(255,255,255,0.82);
-      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.84);
       max-width: 470px;
       margin-bottom: 28px;
     }
-    .features {
+
+    .feature-list {
       list-style: none;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      max-width: 490px;
+      max-width: 500px;
     }
-    .features li {
+
+    .feature-item {
       display: flex;
       align-items: center;
       gap: 12px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.12);
-      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 12px 15px;
       border-radius: 12px;
       font-size: 13.5px;
+      color: #F9FAFB;
     }
-    .tick {
+
+    .check-circle {
       width: 22px;
       height: 22px;
       border-radius: 50%;
-      background: rgba(52,211,153,0.22);
+      background: rgba(52, 211, 153, 0.22);
       color: #6EE7B7;
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       font-size: 12px;
       font-weight: 700;
       flex-shrink: 0;
     }
-    .hero-stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+
+    .hero-footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
       padding-top: 22px;
       margin-top: 32px;
-      border-top: 1px solid rgba(255,255,255,0.15);
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
       font-size: 12px;
-      color: rgba(255,255,255,0.75);
+      color: rgba(255, 255, 255, 0.75);
     }
-    .hero-stats strong {
+
+    .hero-footer strong {
       display: block;
       font-size: 15px;
       color: #FFFFFF;
     }
+
     /* Right Auth Panel */
-    .main {
+    .right-panel {
+      flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 32px 24px;
     }
-    .card {
+
+    .auth-card {
       width: 100%;
       max-width: 430px;
       background: #FFFFFF;
       border: 1px solid #E5ECE8;
       border-radius: 18px;
       padding: 32px;
-      box-shadow: 0 12px 30px rgba(16,24,40,0.06);
+      box-shadow: 0 12px 30px rgba(16, 24, 40, 0.07);
     }
-    .card h2 {
+
+    .auth-card h2 {
       font-size: 22px;
+      font-weight: 700;
+      color: #111827;
       margin-bottom: 4px;
     }
-    .card .sub {
+
+    .auth-subtitle {
       font-size: 13.5px;
       color: #6B7280;
       margin-bottom: 20px;
     }
-    .alert {
+
+    .alert-box {
       padding: 10px 12px;
       border-radius: 9px;
       font-size: 13px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       background: #FEF2F2;
       color: #B91C1C;
       border: 1px solid #FECACA;
     }
-    .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+
+    .tab-bar {
+      display: flex;
       background: #F3F6F4;
       padding: 4px;
       border-radius: 11px;
       margin-bottom: 20px;
+      gap: 4px;
     }
+
     .tab-btn {
+      flex: 1;
       border: none;
       background: transparent;
-      padding: 9px;
+      padding: 9px 12px;
       border-radius: 8px;
       font-size: 13.5px;
       font-weight: 600;
       color: #6B7280;
       cursor: pointer;
     }
+
     .tab-btn.active {
       background: #FFFFFF;
       color: #154734;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     }
-    .form-panel { display: none; }
-    .form-panel.active { display: block; }
-    .field { margin-bottom: 15px; }
-    .field label {
+
+    .form-section {
+      display: none;
+    }
+
+    .form-section.active {
+      display: block;
+    }
+
+    .input-group {
+      margin-bottom: 15px;
+    }
+
+    .input-group label {
       display: block;
       font-size: 12.5px;
       font-weight: 600;
+      color: #1F2937;
       margin-bottom: 5px;
     }
-    .field input, .field select {
+
+    .input-group input,
+    .input-group select {
       width: 100%;
       padding: 10px 12px;
       border: 1px solid #D1DDD6;
       border-radius: 10px;
       font-size: 14px;
+      color: #111827;
+      background: #FFFFFF;
       outline: none;
     }
-    .field input:focus, .field select:focus {
+
+    .input-group input:focus,
+    .input-group select:focus {
       border-color: #154734;
     }
-    .pw-wrap { position: relative; }
-    .pw-wrap input { padding-right: 56px; }
-    .pw-toggle {
+
+    .pw-container {
+      position: relative;
+    }
+
+    .pw-container input {
+      padding-right: 60px;
+    }
+
+    .pw-btn {
       position: absolute;
       right: 8px;
       top: 50%;
@@ -206,7 +270,8 @@
       border-radius: 6px;
       cursor: pointer;
     }
-    .btn-submit {
+
+    .submit-btn {
       width: 100%;
       margin-top: 6px;
       padding: 12px;
@@ -218,124 +283,168 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .btn-submit:hover { background: #0F3526; }
-    .note {
+
+    .submit-btn:hover {
+      background: #0F3526;
+    }
+
+    .privacy-text {
       margin-top: 16px;
       text-align: center;
       font-size: 11.5px;
       color: #9CA3AF;
     }
+
     @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
-      .hero { padding: 32px 24px; }
+      .page-wrapper {
+        flex-direction: column;
+      }
+      .left-panel {
+        padding: 32px 24px;
+      }
+      .hero-heading {
+        font-size: 26px;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="layout">
-    <aside class="hero">
+  <div class="page-wrapper">
+    <!-- Left Column -->
+    <div class="left-panel">
       <div>
-        <div class="brand">
-          <div class="logo-box">TW</div>
-          <span>TaxWise AI</span>
+        <div class="brand-header">
+          <div class="brand-badge">TW</div>
+          <span class="brand-title">TaxWise AI</span>
         </div>
-        <span class="pill">PERSONALIZED TAX &amp; WEALTH ENGINE</span>
-        <h1>Smarter Tax Planning &amp; AI Wealth Advisory.</h1>
-        <p>
+
+        <span class="tag-pill">PERSONALIZED TAX &amp; WEALTH ENGINE</span>
+
+        <h1 class="hero-heading">Smarter Tax Planning &amp; AI Wealth Advisory.</h1>
+        <p class="hero-text">
           Smart Indian Income Tax Calculator &amp; AI Wealth Advisor built exclusively for
           <strong>Salaried Employees &amp; Individuals</strong>.
         </p>
-        <ul class="features">
-          <li><span class="tick">✓</span><span>Zero tax up to <strong>₹12.75 Lakh</strong> gross salary (₹75k Std. Deduction + Sec 156 Rebate)</span></li>
-          <li><span class="tick">✓</span><span>Employer NPS deduction (up to 14% Basic) &amp; <strong>Form 130 / Form 124</strong> guidance</span></li>
-          <li><span class="tick">✓</span><span>AI Advisor analyzing <strong>Equity SIPs, Arbitrage Funds, Gold ETFs &amp; PPF</strong></span></li>
+
+        <ul class="feature-list">
+          <li class="feature-item">
+            <span class="check-circle">&#10003;</span>
+            <span>Zero tax up to <strong>&#8377;12.75 Lakh</strong> gross salary (&#8377;75k Std. Deduction + Sec 156 Rebate)</span>
+          </li>
+          <li class="feature-item">
+            <span class="check-circle">&#10003;</span>
+            <span>Employer NPS deduction (up to 14% Basic) &amp; <strong>Form 130 / Form 124</strong> guidance</span>
+          </li>
+          <li class="feature-item">
+            <span class="check-circle">&#10003;</span>
+            <span>AI Advisor analyzing <strong>Equity SIPs, Arbitrage Funds, Gold ETFs &amp; PPF</strong></span>
+          </li>
         </ul>
       </div>
-      <div class="hero-stats">
-        <div><strong>Rule-Based</strong>Tax Engine</div>
-        <div><strong>What-If</strong>Tax Simulator</div>
-        <div><strong>Explainable</strong>AI Insights</div>
-      </div>
-    </aside>
 
-    <main class="main">
-      <div class="card">
-        <h2 id="heading">Welcome back</h2>
-        <p class="sub" id="subheading">Sign in to access your personalized tax dashboard and AI advisor.</p>
+      <div class="hero-footer">
+        <div>
+          <strong>Rule-Based</strong>
+          <span>Tax Engine</span>
+        </div>
+        <div>
+          <strong>What-If</strong>
+          <span>Tax Simulator</span>
+        </div>
+        <div>
+          <strong>Explainable</strong>
+          <span>AI Insights</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column -->
+    <div class="right-panel">
+      <div class="auth-card">
+        <h2 id="form-title">Welcome back</h2>
+        <p class="auth-subtitle" id="form-subtitle">Sign in to access your personalized tax dashboard and AI advisor.</p>
 
         {% if error %}
-        <div class="alert">{{ error }}</div>
+        <div class="alert-box">{{ error }}</div>
         {% endif %}
 
-        <div class="tabs">
-          <button type="button" class="tab-btn active" id="btn-login" onclick="setTab('login')">Sign In</button>
-          <button type="button" class="tab-btn" id="btn-register" onclick="setTab('register')">Create Account</button>
+        <div class="tab-bar">
+          <button type="button" class="tab-btn active" id="tab-login" onclick="showForm('login')">Sign In</button>
+          <button type="button" class="tab-btn" id="tab-register" onclick="showForm('register')">Create Account</button>
         </div>
 
-        <form id="panel-login" class="form-panel active" method="POST" action="/login">
-          <input type="hidden" name="action" value="login" />
-          <div class="field">
-            <label for="l-email">Email Address</label>
-            <input type="email" id="l-email" name="email" placeholder="you@example.com" required />
+        <!-- Sign In Form -->
+        <form id="login-form" class="form-section active" method="POST" action="{{ url_for('login') }}">
+          <input type="hidden" name="action" value="login">
+          <div class="input-group">
+            <label for="login-email">Email Address</label>
+            <input type="email" id="login-email" name="email" placeholder="you@example.com" required>
           </div>
-          <div class="field">
-            <label for="l-pass">Password</label>
-            <div class="pw-wrap">
-              <input type="password" id="l-pass" name="password" placeholder="Enter your password" required />
-              <button type="button" class="pw-toggle" onclick="togglePw('l-pass', this)">Show</button>
+          <div class="input-group">
+            <label for="login-pass">Password</label>
+            <div class="pw-container">
+              <input type="password" id="login-pass" name="password" placeholder="Enter your password" required>
+              <button type="button" class="pw-btn" onclick="togglePass('login-pass', this)">Show</button>
             </div>
           </div>
-          <button type="submit" class="btn-submit">Sign In to Dashboard &rarr;</button>
+          <button type="submit" class="submit-btn">Sign In to Dashboard &rarr;</button>
         </form>
 
-        <form id="panel-register" class="form-panel" method="POST" action="/login">
-          <input type="hidden" name="action" value="register" />
-          <div class="field">
-            <label for="r-name">Full Name</label>
-            <input type="text" id="r-name" name="full_name" placeholder="e.g., Sadhana S B" required />
+        <!-- Create Account Form -->
+        <form id="register-form" class="form-section" method="POST" action="{{ url_for('login') }}">
+          <input type="hidden" name="action" value="register">
+          <div class="input-group">
+            <label for="reg-name">Full Name</label>
+            <input type="text" id="reg-name" name="full_name" placeholder="e.g., Sadhana S B" required>
           </div>
-          <div class="field">
-            <label for="r-cat">Taxpayer Category (Individuals Only)</label>
-            <select id="r-cat" name="taxpayer_category">
+          <div class="input-group">
+            <label for="reg-cat">Taxpayer Category (Individuals Only)</label>
+            <select id="reg-cat" name="taxpayer_category">
               <option value="salaried">Salaried Employee</option>
               <option value="self_employed">Self-Employed / Professional</option>
             </select>
           </div>
-          <div class="field">
-            <label for="r-email">Email Address</label>
-            <input type="email" id="r-email" name="email" placeholder="you@example.com" required />
+          <div class="input-group">
+            <label for="reg-email">Email Address</label>
+            <input type="email" id="reg-email" name="email" placeholder="you@example.com" required>
           </div>
-          <div class="field">
-            <label for="r-pass">Password (min 6 characters)</label>
-            <div class="pw-wrap">
-              <input type="password" id="r-pass" name="password" minlength="6" placeholder="Create strong password" required />
-              <button type="button" class="pw-toggle" onclick="togglePw('r-pass', this)">Show</button>
+          <div class="input-group">
+            <label for="reg-pass">Password (min 6 characters)</label>
+            <div class="pw-container">
+              <input type="password" id="reg-pass" name="password" minlength="6" placeholder="Create strong password" required>
+              <button type="button" class="pw-btn" onclick="togglePass('reg-pass', this)">Show</button>
             </div>
           </div>
-          <button type="submit" class="btn-submit">Create Free Account &rarr;</button>
+          <button type="submit" class="submit-btn">Create Free Account &rarr;</button>
         </form>
 
-        <p class="note">Protected with session encryption. Educational tax estimates based on Indian Income Tax slabs.</p>
+        <p class="privacy-text">Protected with session encryption. Educational tax estimates based on Indian Income Tax slabs.</p>
       </div>
-    </main>
+    </div>
   </div>
 
   <script>
-    function setTab(mode) {
-      const login = mode === 'login';
-      document.getElementById('btn-login').classList.toggle('active', login);
-      document.getElementById('btn-register').classList.toggle('active', !login);
-      document.getElementById('panel-login').classList.toggle('active', login);
-      document.getElementById('panel-register').classList.toggle('active', !login);
-      document.getElementById('heading').textContent = login ? 'Welcome back' : 'Create your tax profile';
-      document.getElementById('subheading').textContent = login
+    function showForm(mode) {
+      var isLogin = (mode === 'login');
+      document.getElementById('tab-login').className = isLogin ? 'tab-btn active' : 'tab-btn';
+      document.getElementById('tab-register').className = !isLogin ? 'tab-btn active' : 'tab-btn';
+      document.getElementById('login-form').className = isLogin ? 'form-section active' : 'form-section';
+      document.getElementById('register-form').className = !isLogin ? 'form-section active' : 'form-section';
+      document.getElementById('form-title').textContent = isLogin ? 'Welcome back' : 'Create your tax profile';
+      document.getElementById('form-subtitle').textContent = isLogin
         ? 'Sign in to access your personalized tax dashboard and AI advisor.'
         : 'Set up your individual taxpayer profile in under 30 seconds.';
     }
-    function togglePw(id, btn) {
-      const el = document.getElementById(id);
-      el.type = el.type === 'password' ? 'text' : 'password';
-      btn.textContent = el.type === 'password' ? 'Show' : 'Hide';
+
+    function togglePass(id, btn) {
+      var field = document.getElementById(id);
+      if (field.type === 'password') {
+        field.type = 'text';
+        btn.textContent = 'Hide';
+      } else {
+        field.type = 'password';
+        btn.textContent = 'Show';
+      }
     }
   </script>
 </body>
