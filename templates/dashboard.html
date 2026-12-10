@@ -4,27 +4,465 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TaxWise AI — Personalized Tax Planning & Advisory System</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #F3F6F4;
+      --bg-card: #FFFFFF;
+      --border: #E5ECE8;
+      --text: #111827;
+      --muted: #6B7280;
+      --brand: #154734;
+      --brand-hover: #0F3526;
+      --green-bg: #E6F5EE;
+      --green-text: #15803D;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-page);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    /* Navbar */
+    .navbar {
+      background: #FFF;
+      border-bottom: 1px solid var(--border);
+      height: 64px;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--brand);
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .nav-tabs { display: flex; gap: 6px; }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .nav-tab:hover { background: var(--bg-page); color: var(--text); }
+    .nav-tab.active { background: var(--brand); color: #FFF; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #FFF;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+      color: var(--muted);
+    }
+    .notif-dot {
+      width: 7px;
+      height: 7px;
+      background: #EF4444;
+      border-radius: 50%;
+      position: absolute;
+      top: 8px;
+      right: 9px;
+    }
+    .profile-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      padding: 4px 12px 4px 6px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #FFF;
+      font-size: 11px;
+      display: grid;
+      place-items: center;
+    }
+    /* Layout & Buttons */
+    .container { max-width: 1260px; margin: 0 auto; padding: 26px 28px 72px; }
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .page-title { font-size: 25px; font-weight: 700; }
+    .page-subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+    .header-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-primary {
+      background: var(--brand);
+      color: #FFF;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary:hover { background: var(--brand-hover); }
+    .btn-secondary {
+      background: #FFF;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-secondary:hover { background: var(--bg-page); }
+    .btn-sm { padding: 6px 12px; font-size: 12.5px; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: #FFF;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(16,24,40,0.04);
+    }
+    .kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .kpi-label { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .kpi-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--bg-page);
+      color: var(--brand);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .kpi-value { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+    .kpi-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .trend-badge {
+      background: var(--green-bg);
+      color: var(--green-text);
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+    }
+    /* Main Grids */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-size: 16px; font-weight: 700; }
+    .card-subtitle { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .link-action {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--brand);
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+    .chart-wrapper { position: relative; height: 230px; width: 100%; }
+    .regime-summary-strip {
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    /* Donut & Legend */
+    .donut-wrapper { position: relative; height: 180px; width: 180px; margin: 0 auto 14px; }
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .donut-center-label { font-size: 11px; color: var(--muted); }
+    .donut-center-value { font-size: 18px; font-weight: 700; }
+    .allocation-legend { display: flex; flex-direction: column; gap: 8px; }
+    .legend-row { display: flex; justify-content: space-between; font-size: 13px; }
+    .legend-left { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .legend-pct { font-weight: 600; }
+    /* AI Recommendations */
+    .recommendations-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .rec-card {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rec-tag {
+      width: fit-content;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green-text);
+    }
+    .rec-title { font-size: 14px; font-weight: 700; }
+    .rec-desc { font-size: 12.5px; color: var(--muted); }
+    /* Tables & Receipts */
+    .table-responsive { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: #9CA3AF;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 12px 10px; font-size: 13.5px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    .plan-name-cell { font-weight: 600; }
+    .cat-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #F1F5F3;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .roi-positive { color: var(--green-text); font-weight: 600; }
+    .action-icon-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .action-icon-btn:hover { color: #DC2626; }
+    .expense-list { display: flex; flex-direction: column; gap: 12px; }
+    .expense-item { display: flex; justify-content: space-between; align-items: center; }
+    .expense-left { display: flex; align-items: center; gap: 10px; }
+    .expense-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--bg-page);
+      display: grid;
+      place-items: center;
+    }
+    .expense-title { font-size: 13.5px; font-weight: 600; }
+    .expense-date { font-size: 12px; color: var(--muted); }
+    .expense-amount { font-size: 13.5px; font-weight: 600; }
+    /* Simulator */
+    .sim-controls { display: flex; flex-direction: column; gap: 14px; }
+    .sim-slider-group { background: var(--bg-page); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .sim-slider-top { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+    .sim-val { color: var(--brand); font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--brand); cursor: pointer; }
+    .sim-verdict-box {
+      background: var(--green-bg);
+      border: 1px solid #B7E4CC;
+      color: var(--brand);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      font-size: 13.5px;
+    }
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17,24,39,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #FFF;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 460px;
+      padding: 24px;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-title { font-size: 18px; font-weight: 700; }
+    .close-modal { border: none; background: none; font-size: 22px; cursor: pointer; color: var(--muted); }
+    .form-group { margin-bottom: 12px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 14px;
+    }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+    /* Chatbot */
+    .quick-prompts { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip-btn {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--brand);
+      cursor: pointer;
+    }
+    .chat-window {
+      height: 330px;
+      overflow-y: auto;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .chat-msg { display: flex; }
+    .chat-msg.user { justify-content: flex-end; }
+    .chat-bubble {
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      white-space: pre-line;
+    }
+    .chat-msg.bot .chat-bubble { background: #FFF; border: 1px solid var(--border); }
+    .chat-msg.user .chat-bubble { background: var(--brand); color: #FFF; }
+    .chat-input-bar { display: flex; gap: 10px; }
+    .floating-chat-wrapper { position: fixed; bottom: 22px; right: 22px; z-index: 90; }
+    .floating-chat-toggle {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #FFF;
+      border: none;
+      box-shadow: 0 10px 20px rgba(21,71,52,0.28);
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .floating-chat-box {
+      display: none;
+      width: 340px;
+      background: #FFF;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 20px 30px rgba(0,0,0,0.14);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .floating-chat-box.open { display: block; }
+    .floating-chat-header {
+      background: var(--brand);
+      color: #FFF;
+      padding: 12px 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    .floating-chat-messages {
+      height: 250px;
+      overflow-y: auto;
+      padding: 12px;
+      background: var(--bg-page);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .floating-chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .main-grid, .recommendations-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .nav-tabs { display: none; }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
 
-  <!-- Top Navigation -->
   <header class="navbar">
     <a href="#" class="brand" onclick="switchTab('overview', document.querySelector('[data-tab=overview]')); return false;">
-      <div class="brand-icon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
-          <polyline points="16 7 22 7 22 13"></polyline>
-        </svg>
-      </div>
+      <div class="brand-icon">TW</div>
       <span>TaxWise AI</span>
     </a>
 
-    <nav class="nav-tabs" aria-label="Dashboard Navigation">
+    <nav class="nav-tabs">
       <button class="nav-tab active" data-tab="overview" onclick="switchTab('overview', this)">Overview</button>
       <button class="nav-tab" data-tab="simulator" onclick="switchTab('simulator', this)">Tax Simulator</button>
       <button class="nav-tab" data-tab="plans" onclick="switchTab('plans', this)">Investment & Tax Plans</button>
@@ -32,23 +470,16 @@
     </nav>
 
     <div class="nav-actions">
-      <button class="icon-btn" title="AI Tax Insights" onclick="toggleFloatingChat(true)" aria-label="Notifications">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
-        <span class="notif-dot"></span>
-      </button>
+      <button class="icon-btn" title="AI Tax Insights" onclick="toggleFloatingChat(true)">&#128276;<span class="notif-dot"></span></button>
       <div class="profile-pill">
         <div class="avatar">{{ (user_name[:2] if user_name else 'TW')|upper }}</div>
         <span>{{ user_name if user_name else 'Taxpayer Profile' }}</span>
       </div>
-      <a href="{{ url_for('logout') }}" class="btn-secondary btn-sm" style="text-decoration:none;">Logout</a>
+      <a href="{{ url_for('logout') }}" class="btn-secondary btn-sm">Logout</a>
     </div>
   </header>
 
   <main class="container">
-    <!-- Page Header & Quick Profile/Investment Actions -->
     <div class="page-header">
       <div>
         <h1 class="page-title">Tax Planning & Portfolio Dashboard</h1>
@@ -57,25 +488,17 @@
       <div class="header-buttons">
         <button class="btn-secondary" onclick="openProfileModal()">Edit Income & Profile</button>
         <button class="btn-secondary" onclick="openExpenseModal()">+ Log Deduction / Expense</button>
-        <button class="btn-primary" onclick="openPlanModal()">
-          <span>+</span> Add Investment Plan
-        </button>
+        <button class="btn-primary" onclick="openPlanModal()">+ Add Investment Plan</button>
       </div>
     </div>
 
-    <!-- ==================== TAB 1: OVERVIEW ==================== -->
+    <!-- TAB 1: OVERVIEW -->
     <section id="tab-overview" class="view-section active">
-      <!-- 4 Core Tax & Wealth KPI Cards -->
       <div class="kpi-grid">
         <div class="card">
           <div class="kpi-top">
             <span class="kpi-label">Annual Gross Income</span>
-            <div class="kpi-icon">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                <line x1="2" y1="10" x2="22" y2="10"></line>
-              </svg>
-            </div>
+            <div class="kpi-icon">&#8377;</div>
           </div>
           <div class="kpi-value" id="kpi-gross-income">₹14,50,000</div>
           <div class="kpi-meta">
@@ -87,11 +510,7 @@
         <div class="card">
           <div class="kpi-top">
             <span class="kpi-label">Recommended Regime Tax</span>
-            <div class="kpi-icon">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-              </svg>
-            </div>
+            <div class="kpi-icon">&#9878;</div>
           </div>
           <div class="kpi-value" id="kpi-best-tax">₹91,000</div>
           <div class="kpi-meta">
@@ -103,12 +522,7 @@
         <div class="card">
           <div class="kpi-top">
             <span class="kpi-label">Potential Tax Saved</span>
-            <div class="kpi-icon">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
-                <polyline points="16 7 22 7 22 13"></polyline>
-              </svg>
-            </div>
+            <div class="kpi-icon">&#8599;</div>
           </div>
           <div class="kpi-value" id="kpi-tax-saved">₹48,360</div>
           <div class="kpi-meta">
@@ -120,11 +534,7 @@
         <div class="card">
           <div class="kpi-top">
             <span class="kpi-label">Total Portfolio & Tax Corpus</span>
-            <div class="kpi-icon">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"></path>
-              </svg>
-            </div>
+            <div class="kpi-icon">&#9733;</div>
           </div>
           <div class="kpi-value" id="kpi-portfolio-value">₹4,85,000</div>
           <div class="kpi-meta">
@@ -134,7 +544,6 @@
         </div>
       </div>
 
-      <!-- Middle Row: Regime Comparison Chart & Deduction/Asset Allocation -->
       <div class="main-grid">
         <div class="card">
           <div class="card-header">
@@ -142,4 +551,339 @@
               <h2 class="card-title">Tax Regime Comparison (Old vs. New Regime)</h2>
               <p class="card-subtitle">Automated rule-based comparison of Gross Income, Taxable Income, and Final Tax Liability</p>
             </div>
-            <button class="link-action" onclick="switchTab('simulator', document
+            <button class="link-action" onclick="switchTab('simulator', document.querySelector('[data-tab=simulator]'))">Open What-If Simulator &rarr;</button>
+          </div>
+          <div class="chart-wrapper"><canvas id="regimeChart"></canvas></div>
+          <div class="regime-summary-strip" id="regime-summary-strip"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Tax-Saving & Portfolio Split</h2>
+              <p class="card-subtitle">Distribution across 80C, 80D, NPS & wealth assets</p>
+            </div>
+          </div>
+          <div class="donut-wrapper">
+            <canvas id="allocationChart"></canvas>
+            <div class="donut-center">
+              <span class="donut-center-label">Total Corpus</span>
+              <span class="donut-center-value" id="donut-total-assets">₹4.85L</span>
+            </div>
+          </div>
+          <div class="allocation-legend" id="allocation-legend"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-header" style="margin-bottom: 12px;">
+          <div>
+            <h2 class="card-title">AI-Based Personalized Tax Recommendations (Explainable)</h2>
+            <p class="card-subtitle">Generated dynamically from your current income, active plans, and unused statutory deduction limits</p>
+          </div>
+          <button class="link-action" onclick="switchTab('advisor', document.querySelector('[data-tab=advisor]'))">Ask AI Advisor</button>
+        </div>
+        <div class="recommendations-grid" id="ai-recommendations-grid"></div>
+      </div>
+
+      <div class="main-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Active Investment & Tax-Saving Plans</h2>
+              <p class="card-subtitle">User-configured SIPs & tax instruments feeding directly into tax calculations</p>
+            </div>
+            <button class="link-action" onclick="switchTab('plans', document.querySelector('[data-tab=plans]'))">Manage All Plans</button>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Plan Name</th>
+                  <th>Tax Section</th>
+                  <th>Annual Contribution</th>
+                  <th>Current Corpus</th>
+                  <th>Est. ROI</th>
+                </tr>
+              </thead>
+              <tbody id="overview-plans-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Eligible Deductions & Receipts</h2>
+              <p class="card-subtitle">Logged insurance, rent & tax receipts</p>
+            </div>
+            <button class="link-action" onclick="openExpenseModal()">+ Add Receipt</button>
+          </div>
+          <div class="expense-list" id="overview-expenses-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TAX-IMPACT SIMULATOR -->
+    <section id="tab-simulator" class="view-section">
+      <div class="main-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Interactive Tax-Impact Simulator ("What-If" Analysis)</h2>
+              <p class="card-subtitle">Adjust hypothetical deductions and investments below to observe real-time impact on Old vs. New Regime tax.</p>
+            </div>
+            <button class="btn-secondary btn-sm" onclick="syncSimulatorWithActuals()">Reset to My Actuals</button>
+          </div>
+          <div class="sim-controls">
+            <div class="sim-slider-group">
+              <div class="sim-slider-top">
+                <label for="sim-income">Simulated Annual Gross Income</label>
+                <span class="sim-val" id="sim-income-val">₹14,50,000</span>
+              </div>
+              <input type="range" id="sim-income" min="300000" max="5000000" step="25000" value="1450000" oninput="runSimulator()" />
+            </div>
+            <div class="sim-slider-group">
+              <div class="sim-slider-top">
+                <label for="sim-80c">Section 80C Investments (ELSS, PPF, EPF, LIC — Max ₹1,50,000)</label>
+                <span class="sim-val" id="sim-80c-val">₹1,20,000</span>
+              </div>
+              <input type="range" id="sim-80c" min="0" max="150000" step="5000" value="120000" oninput="runSimulator()" />
+            </div>
+            <div class="sim-slider-group">
+              <div class="sim-slider-top">
+                <label for="sim-80d">Section 80D Health Insurance (Self + Senior Parents — Max ₹75,000)</label>
+                <span class="sim-val" id="sim-80d-val">₹25,000</span>
+              </div>
+              <input type="range" id="sim-80d" min="0" max="75000" step="2500" value="25000" oninput="runSimulator()" />
+            </div>
+            <div class="sim-slider-group">
+              <div class="sim-slider-top">
+                <label for="sim-nps">Section 80CCD(1B) NPS Tier-I Contribution (Max ₹50,000)</label>
+                <span class="sim-val" id="sim-nps-val">₹0</span>
+              </div>
+              <input type="range" id="sim-nps" min="0" max="50000" step="2500" value="0" oninput="runSimulator()" />
+            </div>
+            <div class="sim-slider-group">
+              <div class="sim-slider-top">
+                <label for="sim-hra">HRA / Home Loan Sec 24(b) Exemptions (Old Regime)</label>
+                <span class="sim-val" id="sim-hra-val">₹1,20,000</span>
+              </div>
+              <input type="range" id="sim-hra" min="0" max="400000" step="10000" value="120000" oninput="runSimulator()" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Simulated Tax Outcome</h2>
+              <p class="card-subtitle">Side-by-side breakdown including 87A rebate & 4% cess</p>
+            </div>
+          </div>
+          <div id="sim-verdict-box" class="sim-verdict-box"></div>
+          <div id="sim-breakdown-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: INVESTMENT & TAX PLANS MANAGER -->
+    <section id="tab-plans" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Your Investment & Tax-Saving Plans</h2>
+            <p class="card-subtitle">Add, edit, or delete your SIPs, ELSS funds, PPF, NPS, and insurance plans. All tax calculations update automatically.</p>
+          </div>
+          <div class="header-buttons">
+            <button class="btn-secondary" onclick="resetDemoData()">Reset Sample Profile</button>
+            <button class="btn-primary" onclick="openPlanModal()">+ Add Investment Plan</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Plan Name</th>
+                <th>Tax / Asset Section</th>
+                <th>Monthly SIP</th>
+                <th>Annual Contribution</th>
+                <th>Current Corpus</th>
+                <th>Expected ROI</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="full-plans-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AI TAX ADVISOR (CHATBOT) -->
+    <section id="tab-advisor" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">AI Tax Planning & Advisory Chatbot</h2>
+            <p class="card-subtitle">Ask questions about Old vs. New Tax Regime, Section 80C/80D/NPS gaps, or explainable tax calculations.</p>
+          </div>
+          <div class="quick-prompts">
+            <button class="chip-btn" onclick="sendQuickPrompt('Which tax regime is better for me right now and why?')">Compare My Regimes</button>
+            <button class="chip-btn" onclick="sendQuickPrompt('How much unused Section 80C, 80D, and NPS limit do I have left?')">Check Unused Deductions</button>
+            <button class="chip-btn" onclick="sendQuickPrompt('Explain how my tax liability is calculated step by step')">Explain Tax Calculation</button>
+          </div>
+        </div>
+        <div class="chat-window" id="advisor-messages">
+          <div class="chat-msg bot">
+            <div class="chat-bubble">Welcome to TaxWise AI! I am connected to your rule-based tax engine and active investment plans. Ask me to compare Old vs. New Tax Regimes or check your remaining deduction headroom.</div>
+          </div>
+        </div>
+        <form class="chat-input-bar" onsubmit="handleChatSubmit(event, 'advisor-input', 'advisor-messages')">
+          <input type="text" id="advisor-input" placeholder="Ask about Old vs New regime, 80C investments, NPS tax savings..." required />
+          <button type="submit" class="btn-primary">Send</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: ADD / EDIT PLAN -->
+  <div class="modal-backdrop" id="planModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="planModalTitle">Add Investment / Tax Plan</h3>
+        <button class="close-modal" onclick="closePlanModal()">&times;</button>
+      </div>
+      <form id="planForm" onsubmit="handleSavePlan(event)">
+        <input type="hidden" id="planIndex" value="-1" />
+        <div class="form-group">
+          <label for="planName">Plan / Instrument Name</label>
+          <input type="text" id="planName" placeholder="e.g., Mirae Asset ELSS Tax Saver or PPF Account" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="planCategory">Tax Section / Category</label>
+            <select id="planCategory" required>
+              <option value="Section 80C">Section 80C (ELSS / PPF / EPF / LIC)</option>
+              <option value="Section 80D">Section 80D (Health Insurance)</option>
+              <option value="Section 80CCD(1B)">Section 80CCD(1B) (NPS Tier-I)</option>
+              <option value="Index / Equity">Wealth / Index SIP (Non-80C)</option>
+              <option value="Debt / FD">Debt / Liquid Reserve</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="planRoi">Expected Annual ROI (%)</label>
+            <input type="number" step="0.1" id="planRoi" placeholder="e.g., 12.5" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="planMonthly">Monthly Contribution (₹)</label>
+            <input type="number" step="100" min="0" id="planMonthly" placeholder="e.g., 5000" required />
+          </div>
+          <div class="form-group">
+            <label for="planValue">Current Accumulated Value (₹)</label>
+            <input type="number" step="100" min="0" id="planValue" placeholder="e.g., 120000" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closePlanModal()">Cancel</button>
+          <button type="submit" class="btn-primary">Save Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: LOG DEDUCTION / EXPENSE -->
+  <div class="modal-backdrop" id="expenseModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">Log Deduction / Receipt</h3>
+        <button class="close-modal" onclick="closeExpenseModal()">&times;</button>
+      </div>
+      <form onsubmit="handleSaveExpense(event)">
+        <div class="form-group">
+          <label for="expMerchant">Description / Receipt Title</label>
+          <input type="text" id="expMerchant" placeholder="e.g., Star Health Family Floater Premium" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="expSection">Tax Tag</label>
+            <select id="expSection">
+              <option value="Section 80D">Section 80D (Health)</option>
+              <option value="Section 80C">Section 80C (Tuition/LIC)</option>
+              <option value="HRA / Rent">HRA / Rent Receipt</option>
+              <option value="General Expense">General Living Expense</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="expAmount">Annual Amount (₹)</label>
+            <input type="number" step="100" min="1" id="expAmount" placeholder="e.g., 25000" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeExpenseModal()">Cancel</button>
+          <button type="submit" class="btn-primary">Save Receipt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: EDIT PROFILE -->
+  <div class="modal-backdrop" id="profileModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">User Tax Profile Management</h3>
+        <button class="close-modal" onclick="closeProfileModal()">&times;</button>
+      </div>
+      <form onsubmit="handleSaveProfile(event)">
+        <div class="form-group">
+          <label for="profGrossIncome">Annual Gross Income (₹)</label>
+          <input type="number" step="1000" min="0" id="profGrossIncome" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="profEmployment">Taxpayer Category</label>
+            <select id="profEmployment">
+              <option value="salaried">Salaried Individual</option>
+              <option value="self_employed">Self-Employed / Freelancer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="profHra">Annual HRA / Sec 24(b) Exemption (₹)</label>
+            <input type="number" step="1000" min="0" id="profHra" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeProfileModal()">Cancel</button>
+          <button type="submit" class="btn-primary">Update Tax Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FLOATING AI CHATBOT -->
+  <div class="floating-chat-wrapper">
+    <div class="floating-chat-box" id="floating-chat-box">
+      <div class="floating-chat-header">
+        <div>
+          <strong>TaxWise AI Advisor</strong>
+          <div style="font-size:11px; opacity:0.85;">Live Tax Engine Connected</div>
+        </div>
+        <button class="close-modal" style="color:#fff;" onclick="toggleFloatingChat(false)">&times;</button>
+      </div>
+      <div class="floating-chat-messages" id="floating-chat-messages">
+        <div class="chat-msg bot">
+          <div class="chat-bubble">Hi! Ask me to compare Old vs. New Tax Regime for your income or suggest 80C/80D/NPS tax savers.</div>
+        </div>
+      </div>
+      <form class="floating-chat-form" onsubmit="handleChatSubmit(event, 'floating-chat-input', 'floating-chat-messages')">
+        <input type="text" id="floating-chat-input" placeholder="Ask tax advisor..." required />
+        <button type="submit" class="btn-primary btn-sm">Send</button>
+      </form>
+    </div>
+    <button class="floating-chat-toggle" onclick="toggleFloatingChat()" aria-label="Open AI Tax Advisor">&#128172;</button>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
