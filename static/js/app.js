@@ -1,46 +1,64 @@
 const DEFAULT_STATE = {
   grossIncome: 1450000,
   employmentType: 'salaried',
-  hraExemption: 120000,
+  basicSalary: 725000,
   plans: [
-    { name: 'Mirae Asset ELSS Tax Saver Fund', category: 'Section 80C', monthly: 7500, value: 215000, roi: 15.8 },
-    { name: 'Public Provident Fund (PPF)', category: 'Section 80C', monthly: 2500, value: 145000, roi: 7.1 },
-    { name: 'NPS Tier-I Retirement Fund', category: 'Section 80CCD(1B)', monthly: 2500, value: 65000, roi: 11.4 },
-    { name: 'Nifty 50 Index Direct SIP', category: 'Index / Equity', monthly: 5000, value: 60000, roi: 14.2 }
+    { name: 'Corporate NPS Tier-I (Employer)', category: 'Employer NPS 80CCD(2)', monthly: 5000, value: 135000, roi: 11.2 },
+    { name: 'Nifty 50 Index Direct SIP', category: 'Equity / Index SIP', monthly: 7500, value: 185000, roi: 14.5 },
+    { name: 'Public Provident Fund (PPF)', category: 'PPF (Tax-Free EEE)', monthly: 2500, value: 105000, roi: 7.1 },
+    { name: 'Kotak Equity Arbitrage & Gold ETF', category: 'Arbitrage / Gold ETF', monthly: 2500, value: 60000, roi: 8.4 }
   ],
   receipts: [
-    { title: 'HDFC Ergo Health Insurance', section: 'Section 80D', amount: 25000, icon: '🏥' },
-    { title: 'LIC Term & Endowment Policy', section: 'Section 80C', amount: 18000, icon: '🛡️' },
-    { title: 'Bengaluru House Rent Receipt', section: 'HRA / Rent', amount: 120000, icon: '🏠' }
+    { title: 'HDFC Ergo Family Health Cover', section: 'Health & Insurance', amount: 25000, icon: '🏥' },
+    { title: 'Bengaluru House Rent Outflow', section: 'Rent / Housing', amount: 180000, icon: '🏠' },
+    { title: 'Professional Certification Fee', section: 'Education / Upskilling', amount: 15000, icon: '🎓' }
   ]
 };
 
-window.TaxWiseState = JSON.parse(localStorage.getItem('taxwise_state_v1')) || structuredClone(DEFAULT_STATE);
+window.TaxWiseState = JSON.parse(localStorage.getItem('taxwise_new_regime_v1')) || structuredClone(DEFAULT_STATE);
 
 const formatINR = (num) =>
   '₹' + Math.round(Number(num) || 0).toLocaleString('en-IN');
 
+function showStatusToast(message) {
+  let toast = document.getElementById('taxwise-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'taxwise-toast';
+    toast.style.cssText =
+      'position:fixed;bottom:24px;left:24px;z-index:200;background:#154734;color:#fff;' +
+      'padding:12px 18px;border-radius:12px;font-size:13.5px;font-weight:600;' +
+      'box-shadow:0 10px 25px rgba(0,0,0,0.18);max-width:460px;line-height:1.4;transition:opacity 0.25s ease;';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.style.opacity = '1';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => {
+    toast.style.opacity = '0';
+  }, 5000);
+}
+
 async function saveState() {
-  localStorage.setItem('taxwise_state_v1', JSON.stringify(window.TaxWiseState));
+  localStorage.setItem('taxwise_new_regime_v1', JSON.stringify(window.TaxWiseState));
   try {
     await fetch('/api/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(window.TaxWiseState)
     });
-  } catch (_) {
-    // Graceful offline fallback
-  }
+  } catch (_) {}
 }
 
 async function loadStateFromBackend() {
+  if (localStorage.getItem('taxwise_new_regime_v1')) return;
   try {
     const res = await fetch('/api/state');
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data.plans) && data.plans.length > 0) {
         window.TaxWiseState = data;
-        localStorage.setItem('taxwise_state_v1', JSON.stringify(data));
+        localStorage.setItem('taxwise_new_regime_v1', JSON.stringify(data));
         renderDashboard();
       }
     }
@@ -48,97 +66,100 @@ async function loadStateFromBackend() {
 }
 
 // =========================================================================
-// RULE-BASED INDIAN INCOME TAX ENGINE (Old Regime vs. New Regime)
+// NEW TAX REGIME ENGINE (Rule-Based Slab, Std. Deduction, 80CCD(2) & 87A)
 // =========================================================================
-function calculateTaxComparison({ grossIncome, employmentType, sec80C, sec80D, sec80CCD1B, hraExemption }) {
+function computeSlabTaxOnly(taxableAmount) {
+  let tax = 0;
+  if (taxableAmount > 2400000) tax += (taxableAmount - 2400000) * 0.30;
+  if (taxableAmount > 2000000) tax += (Math.min(taxableAmount, 2400000) - 2000000) * 0.25;
+  if (taxableAmount > 1600000) tax += (Math.min(taxableAmount, 2000000) - 1600000) * 0.20;
+  if (taxableAmount > 1200000) tax += (Math.min(taxableAmount, 1600000) - 1200000) * 0.15;
+  if (taxableAmount > 800000)  tax += (Math.min(taxableAmount, 1200000) - 800000) * 0.10;
+  if (taxableAmount > 400000)  tax += (Math.min(taxableAmount, 800000) - 400000) * 0.05;
+  return tax;
+}
+
+function calculateNewRegimeTax({ grossIncome, employmentType, employerNps }) {
   const isSalaried = employmentType === 'salaried';
+  const stdDed = isSalaried ? Math.min(75000, grossIncome) : 0;
+  const npsDed = isSalaried ? Math.max(0, Number(employerNps) || 0) : 0;
+  const totalDeductions = stdDed + npsDed;
+  const netTaxable = Math.max(0, grossIncome - totalDeductions);
 
-  // 1. NEW TAX REGIME (Standard Deduction ₹75,000 for salaried; 87A rebate up to ₹12L taxable)
-  const newStdDed = isSalaried ? 75000 : 0;
-  const newTaxable = Math.max(0, grossIncome - newStdDed);
-  let newBaseTax = 0;
+  const slab1 = Math.min(Math.max(0, netTaxable - 400000), 400000) * 0.05;
+  const slab2 = Math.min(Math.max(0, netTaxable - 800000), 400000) * 0.10;
+  const slab3 = Math.min(Math.max(0, netTaxable - 1200000), 400000) * 0.15;
+  const slab4 = Math.min(Math.max(0, netTaxable - 1600000), 400000) * 0.20;
+  const slab5 = Math.min(Math.max(0, netTaxable - 2000000), 400000) * 0.25;
+  const slab6 = Math.max(0, netTaxable - 2400000) * 0.30;
 
-  if (newTaxable > 2400000) newBaseTax += (newTaxable - 2400000) * 0.30;
-  if (newTaxable > 2000000) newBaseTax += (Math.min(newTaxable, 2400000) - 2000000) * 0.25;
-  if (newTaxable > 1600000) newBaseTax += (Math.min(newTaxable, 2000000) - 1600000) * 0.20;
-  if (newTaxable > 1200000) newBaseTax += (Math.min(newTaxable, 1600000) - 1200000) * 0.15;
-  if (newTaxable > 800000)  newBaseTax += (Math.min(newTaxable, 1200000) - 800000) * 0.10;
-  if (newTaxable > 400000)  newBaseTax += (Math.min(newTaxable, 800000) - 400000) * 0.05;
+  const baseTax = slab1 + slab2 + slab3 + slab4 + slab5 + slab6;
 
-  const newRebate = newTaxable <= 1200000 ? Math.min(newBaseTax, 60000) : 0;
-  const newTaxAfterRebate = Math.max(0, newBaseTax - newRebate);
-  const newCess = newTaxAfterRebate * 0.04;
-  const newTotalTax = Math.round(newTaxAfterRebate + newCess);
+  // Section 87A Rebate up to ₹60,000 when Net Taxable Income <= ₹12,00,000 + Marginal Relief
+  let rebate = 0;
+  if (netTaxable <= 1200000) {
+    rebate = Math.min(baseTax, 60000);
+  } else if (baseTax > (netTaxable - 1200000)) {
+    rebate = baseTax - (netTaxable - 1200000);
+  }
 
-  // 2. OLD TAX REGIME (Standard Deduction ₹50,000 + 80C + 80D + 80CCD(1B) + HRA)
-  const oldStdDed = isSalaried ? 50000 : 0;
-  const capped80C = Math.min(sec80C, 150000);
-  const capped80D = Math.min(sec80D, 75000);
-  const cappedNPS = Math.min(sec80CCD1B, 50000);
-  const totalOldDeductions = oldStdDed + capped80C + capped80D + cappedNPS + hraExemption;
-  const oldTaxable = Math.max(0, grossIncome - totalOldDeductions);
+  const taxAfterRebate = Math.max(0, baseTax - rebate);
+  const cess = Math.round(taxAfterRebate * 0.04);
+  const totalTax = Math.round(taxAfterRebate + cess);
 
-  let oldBaseTax = 0;
-  if (oldTaxable > 1000000) oldBaseTax += (oldTaxable - 1000000) * 0.30;
-  if (oldTaxable > 500000)  oldBaseTax += (Math.min(oldTaxable, 1000000) - 500000) * 0.20;
-  if (oldTaxable > 250000)  oldBaseTax += (Math.min(oldTaxable, 500000) - 250000) * 0.05;
-
-  const oldRebate = oldTaxable <= 500000 ? Math.min(oldBaseTax, 12500) : 0;
-  const oldTaxAfterRebate = Math.max(0, oldBaseTax - oldRebate);
-  const oldCess = oldTaxAfterRebate * 0.04;
-  const oldTotalTax = Math.round(oldTaxAfterRebate + oldCess);
-
-  const recommended = newTotalTax <= oldTotalTax ? 'New Regime' : 'Old Regime';
-  const bestTax = Math.min(newTotalTax, oldTotalTax);
-  const taxSaved = Math.abs(oldTotalTax - newTotalTax);
+  // Unadjusted gross tax (without Std. Deduction, Employer NPS, or Rebate) to measure tax saved
+  const unadjustedTax = Math.round(computeSlabTaxOnly(grossIncome) * 1.04);
+  const taxSaved = Math.max(0, unadjustedTax - totalTax);
 
   return {
     grossIncome,
-    newRegime: { stdDed: newStdDed, taxable: newTaxable, rebate: newRebate, cess: Math.round(newCess), totalTax: newTotalTax },
-    oldRegime: { stdDed: oldStdDed, totalDeductions: totalOldDeductions, taxable: oldTaxable, rebate: oldRebate, cess: Math.round(oldCess), totalTax: oldTotalTax },
-    recommended,
-    bestTax,
+    stdDed,
+    npsDed,
+    totalDeductions,
+    netTaxable,
+    slabs: { slab1, slab2, slab3, slab4, slab5, slab6 },
+    baseTax: Math.round(baseTax),
+    rebate: Math.round(rebate),
+    cess,
+    totalTax,
     taxSaved
   };
 }
 
 function getAggregatedProfile() {
   const s = window.TaxWiseState;
-  let annual80C = 0;
-  let annual80D = 0;
-  let annualNPS = 0;
+  let annualEmployerNps = 0;
+  let annualWealthSip = 0;
   let totalCorpus = 0;
 
   s.plans.forEach(p => {
-    const annual = Number(p.monthly) * 12;
+    const annual = (Number(p.monthly) || 0) * 12;
     totalCorpus += Number(p.value) || 0;
-    if (p.category === 'Section 80C') annual80C += annual;
-    else if (p.category === 'Section 80D') annual80D += annual;
-    else if (p.category === 'Section 80CCD(1B)') annualNPS += annual;
+    if (p.category === 'Employer NPS 80CCD(2)') {
+      annualEmployerNps += annual;
+    } else {
+      annualWealthSip += annual;
+    }
   });
 
-  s.receipts.forEach(r => {
-    const amt = Number(r.amount) || 0;
-    if (r.section === 'Section 80C') annual80C += amt;
-    else if (r.section === 'Section 80D') annual80D += amt;
-  });
+  const maxNpsCap = s.employmentType === 'salaried' ? Math.round((Number(s.basicSalary) || 0) * 0.14) : 0;
+  const eligibleNps = Math.min(annualEmployerNps, maxNpsCap > 0 ? maxNpsCap : annualEmployerNps);
 
-  const taxReport = calculateTaxComparison({
+  const taxReport = calculateNewRegimeTax({
     grossIncome: Number(s.grossIncome),
     employmentType: s.employmentType,
-    sec80C: annual80C,
-    sec80D: annual80D,
-    sec80CCD1B: annualNPS,
-    hraExemption: Number(s.hraExemption)
+    employerNps: eligibleNps
   });
 
   return {
     grossIncome: Number(s.grossIncome),
+    basicSalary: Number(s.basicSalary) || 0,
     employmentType: s.employmentType,
-    annual80C,
-    annual80D,
-    annualNPS,
-    hraExemption: Number(s.hraExemption),
+    annualEmployerNps,
+    eligibleNps,
+    maxNpsCap,
+    annualWealthSip,
+    totalAnnualContribution: annualEmployerNps + annualWealthSip,
     totalCorpus,
     taxReport,
     activePlans: s.plans
@@ -147,7 +168,7 @@ function getAggregatedProfile() {
 
 window.getTaxSummaryForBot = getAggregatedProfile;
 
-let regimeChartInstance = null;
+let incomeChartInstance = null;
 let allocationChartInstance = null;
 
 function switchTab(tabId, btn) {
@@ -163,36 +184,26 @@ function renderDashboard() {
   const profile = getAggregatedProfile();
   const { taxReport } = profile;
   const effectiveRate = profile.grossIncome > 0
-    ? ((taxReport.bestTax / profile.grossIncome) * 100).toFixed(1)
+    ? ((taxReport.totalTax / profile.grossIncome) * 100).toFixed(1)
     : '0.0';
 
-  const totalEligibleDeductions =
-    Math.min(profile.annual80C, 150000) +
-    Math.min(profile.annual80D, 75000) +
-    Math.min(profile.annualNPS, 50000) +
-    profile.hraExemption;
-
-  // Update Top 4 KPI Cards
   document.getElementById('kpi-gross-income').textContent = formatINR(profile.grossIncome);
   document.getElementById('kpi-salaried-badge').textContent = profile.employmentType === 'salaried' ? 'Salaried' : 'Self-Employed';
-  document.getElementById('kpi-best-tax').textContent = formatINR(taxReport.bestTax);
-  document.getElementById('kpi-best-regime').textContent = taxReport.recommended;
+  document.getElementById('kpi-best-tax').textContent = formatINR(taxReport.totalTax);
   document.getElementById('kpi-effective-rate').textContent = `${effectiveRate}% effective rate`;
   document.getElementById('kpi-tax-saved').textContent = formatINR(taxReport.taxSaved);
+  document.getElementById('kpi-total-deductions').textContent = formatINR(taxReport.totalDeductions);
   document.getElementById('kpi-portfolio-value').textContent = formatINR(profile.totalCorpus);
-  document.getElementById('kpi-annual-deductions').textContent = formatINR(totalEligibleDeductions);
+  document.getElementById('kpi-annual-sip').textContent = `${formatINR(profile.totalAnnualContribution)}/yr`;
   document.getElementById('donut-total-assets').textContent = `₹${(profile.totalCorpus / 100000).toFixed(2)}L`;
 
-  // Regime Summary Strip
   document.getElementById('regime-summary-strip').innerHTML = `
-    <span><strong>Optimal Choice:</strong> ${taxReport.recommended} saves <strong>${formatINR(taxReport.taxSaved)}</strong> annually.</span>
-    <span>New Regime Tax: <strong>${formatINR(taxReport.newRegime.totalTax)}</strong> | Old Regime Tax: <strong>${formatINR(taxReport.oldRegime.totalTax)}</strong></span>
+    <span><strong>New Tax Regime Summary:</strong> Net Taxable Income <strong>${formatINR(taxReport.netTaxable)}</strong></span>
+    <span>Slab Tax: <strong>${formatINR(taxReport.baseTax)}</strong> | Rebate: <strong>-${formatINR(taxReport.rebate)}</strong> | 4% Cess: <strong>${formatINR(taxReport.cess)}</strong> | Payable: <strong>${formatINR(taxReport.totalTax)}</strong></span>
   `;
 
-  // Render Explainable AI Recommendations
   renderExplainableRecommendations(profile);
 
-  // Render Overview Investment & Tax Plans Table
   const overviewTbody = document.getElementById('overview-plans-tbody');
   overviewTbody.innerHTML = profile.activePlans.length
     ? profile.activePlans.map(plan => `
@@ -204,9 +215,8 @@ function renderDashboard() {
           <td class="roi-positive">+${Number(plan.roi).toFixed(1)}%</td>
         </tr>
       `).join('')
-    : `<tr><td colspan="5" style="text-align:center;color:var(--text-secondary);">No investment plans yet. Click "+ Add Investment Plan" to add one.</td></tr>`;
+    : `<tr><td colspan="5" style="text-align:center;color:var(--muted);">No investment plans yet. Click "+ Add Investment Plan" to add one.</td></tr>`;
 
-  // Render Full Plans Manager Table
   const fullTbody = document.getElementById('full-plans-tbody');
   fullTbody.innerHTML = profile.activePlans.map((plan, idx) => `
     <tr>
@@ -223,7 +233,6 @@ function renderDashboard() {
     </tr>
   `).join('');
 
-  // Render Receipts / Deductions
   document.getElementById('overview-expenses-list').innerHTML = window.TaxWiseState.receipts.map(r => `
     <div class="expense-item">
       <div class="expense-left">
@@ -241,29 +250,28 @@ function renderDashboard() {
 }
 
 function renderExplainableRecommendations(profile) {
-  const gap80C = Math.max(0, 150000 - profile.annual80C);
-  const gap80D = Math.max(0, 50000 - profile.annual80D);
-  const gapNPS = Math.max(0, 50000 - profile.annualNPS);
+  const npsHeadroom = Math.max(0, profile.maxNpsCap - profile.annualEmployerNps);
+  const isZeroTax = profile.taxReport.totalTax === 0;
 
   const cards = [
     {
-      tag: gap80C > 0 ? 'Section 80C Opportunity' : 'Section 80C Maxed',
-      title: gap80C > 0 ? `Invest ${formatINR(gap80C)} more in ELSS / PPF` : 'Full ₹1,50,000 Limit Utilized',
-      desc: gap80C > 0
-        ? `Reason: You have utilized ${formatINR(profile.annual80C)} of your ₹1,50,000 Section 80C cap. Adding ${formatINR(gap80C)} lowers Old Regime taxable income directly.`
-        : 'Reason: Your active 80C SIPs and policies already cover the maximum ₹1,50,000 statutory deduction limit.'
+      tag: npsHeadroom > 0 ? 'Sec 80CCD(2) Tax Saver' : 'Employer NPS Maxed',
+      title: npsHeadroom > 0 ? `Add up to ${formatINR(npsHeadroom)} in Employer NPS` : '14% Basic Employer NPS Utilized',
+      desc: npsHeadroom > 0
+        ? `Reason: Under the New Tax Regime, Employer NPS (Sec 80CCD(2)) up to 14% of Basic (${formatINR(profile.maxNpsCap)}) is deductible, saving up to ${formatINR(npsHeadroom * 0.156)} in tax.`
+        : 'Reason: Your corporate NPS contribution already utilizes the full 14% Basic Salary deduction permitted under the New Tax Regime.'
     },
     {
-      tag: gapNPS > 0 ? 'Exclusive NPS Benefit' : 'NPS Limit Utilized',
-      title: gapNPS > 0 ? `Add ${formatINR(gapNPS)} in NPS 80CCD(1B)` : 'Full ₹50,000 NPS Claimed',
-      desc: gapNPS > 0
-        ? `Reason: Section 80CCD(1B) provides an exclusive ₹50,000 deduction over and above Section 80C, reducing Old Regime tax by up to ${formatINR(gapNPS * 0.312)}.`
-        : 'Reason: You are claiming the full ₹50,000 additional retirement deduction under Section 80CCD(1B).'
+      tag: isZeroTax ? 'Zero-Tax Slab Achieved' : 'Rebate Threshold Insight',
+      title: isZeroTax ? '₹0 Tax Liability under New Regime' : '₹75,000 Standard Deduction Applied',
+      desc: isZeroTax
+        ? `Reason: Your Net Taxable Income of ${formatINR(profile.taxReport.netTaxable)} qualifies for the full Section 87A rebate, resulting in zero tax payable.`
+        : `Reason: Salaried individuals automatically receive a ₹75,000 Standard Deduction, lowering taxable income from ${formatINR(profile.grossIncome)} to ${formatINR(profile.taxReport.netTaxable)}.`
     },
     {
-      tag: 'Regime Strategy',
-      title: `${profile.taxReport.recommended} is Optimal`,
-      desc: `Reason: Under your current income of ${formatINR(profile.grossIncome)}, ${profile.taxReport.recommended} yields ${formatINR(profile.taxReport.taxSaved)} lower tax liability than the alternative regime.`
+      tag: 'Tax-Efficient Wealth',
+      title: `Active SIPs Building ${formatINR(profile.totalAnnualContribution)}/yr`,
+      desc: 'Reason: Combining Equity SIPs (₹1.25L annual LTCG exemption), PPF (tax-free EEE), and Arbitrage/Gold ETFs maximizes post-tax compounding without lock-in clutter.'
     }
   ];
 
@@ -277,34 +285,26 @@ function renderExplainableRecommendations(profile) {
 }
 
 function renderCharts(profile) {
+  if (typeof Chart === 'undefined') return;
   const { taxReport } = profile;
 
-  // 1. Old vs New Regime Grouped Bar Chart
-  const regimeCtx = document.getElementById('regimeChart').getContext('2d');
-  if (regimeChartInstance) regimeChartInstance.destroy();
-  regimeChartInstance = new Chart(regimeCtx, {
+  // 1. New Regime Income & Tax Breakdown Bar Chart
+  const incomeCtx = document.getElementById('regimeChart').getContext('2d');
+  if (incomeChartInstance) incomeChartInstance.destroy();
+  incomeChartInstance = new Chart(incomeCtx, {
     type: 'bar',
     data: {
-      labels: ['Net Taxable Income', 'Total Deductions & Rebate', 'Final Tax Payable'],
+      labels: ['Gross Income', 'New Regime Deductions', 'Net Taxable Income', 'Final Tax Payable'],
       datasets: [
         {
-          label: 'New Tax Regime',
+          label: 'New Tax Regime (₹)',
           data: [
-            taxReport.newRegime.taxable,
-            taxReport.newRegime.stdDed + taxReport.newRegime.rebate,
-            taxReport.newRegime.totalTax
+            taxReport.grossIncome,
+            taxReport.totalDeductions,
+            taxReport.netTaxable,
+            taxReport.totalTax
           ],
-          backgroundColor: '#154734',
-          borderRadius: 8
-        },
-        {
-          label: 'Old Tax Regime',
-          data: [
-            taxReport.oldRegime.taxable,
-            taxReport.oldRegime.totalDeductions + taxReport.oldRegime.rebate,
-            taxReport.oldRegime.totalTax
-          ],
-          backgroundColor: '#7BC9A6',
+          backgroundColor: ['#154734', '#34A873', '#2E7D5B', '#7BC9A6'],
           borderRadius: 8
         }
       ]
@@ -313,9 +313,9 @@ function renderCharts(profile) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { position: 'top', labels: { usePointStyle: true, font: { size: 12 } } },
+        legend: { display: false },
         tooltip: {
-          callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${formatINR(ctx.parsed.y)}` }
+          callbacks: { label: (ctx) => ` ${ctx.label}: ${formatINR(ctx.parsed.y)}` }
         }
       },
       scales: {
@@ -330,13 +330,13 @@ function renderCharts(profile) {
     }
   });
 
-  // 2. Portfolio & Tax Bucket Donut Chart
+  // 2. Portfolio Donut Chart
   const buckets = {
-    'Section 80C': 0,
-    'Section 80CCD(1B)': 0,
-    'Section 80D': 0,
-    'Index / Equity': 0,
-    'Debt / FD': 0
+    'Employer NPS 80CCD(2)': 0,
+    'Equity / Index SIP': 0,
+    'PPF (Tax-Free EEE)': 0,
+    'Arbitrage / Gold ETF': 0,
+    'Debt / Liquid': 0
   };
   profile.activePlans.forEach(p => {
     buckets[p.category] = (buckets[p.category] || 0) + (Number(p.value) || 0);
@@ -378,84 +378,65 @@ function renderCharts(profile) {
 }
 
 // =========================================================================
-// TAX-IMPACT SIMULATOR HANDLERS
+// NEW REGIME TAX-IMPACT SIMULATOR
 // =========================================================================
 function syncSimulatorWithActuals() {
   const p = getAggregatedProfile();
   document.getElementById('sim-income').value = Math.min(5000000, p.grossIncome);
-  document.getElementById('sim-80c').value = Math.min(150000, p.annual80C);
-  document.getElementById('sim-80d').value = Math.min(75000, p.annual80D);
-  document.getElementById('sim-nps').value = Math.min(50000, p.annualNPS);
-  document.getElementById('sim-hra').value = Math.min(400000, p.hraExemption);
+  document.getElementById('sim-nps').value = Math.min(250000, p.eligibleNps);
+  document.getElementById('sim-sip').value = Math.min(100000, Math.round(p.annualWealthSip / 12));
   runSimulator();
 }
 
 function runSimulator() {
   const income = Number(document.getElementById('sim-income').value);
-  const s80c = Number(document.getElementById('sim-80c').value);
-  const s80d = Number(document.getElementById('sim-80d').value);
   const nps = Number(document.getElementById('sim-nps').value);
-  const hra = Number(document.getElementById('sim-hra').value);
+  const monthlySip = Number(document.getElementById('sim-sip').value);
 
   document.getElementById('sim-income-val').textContent = formatINR(income);
-  document.getElementById('sim-80c-val').textContent = formatINR(s80c);
-  document.getElementById('sim-80d-val').textContent = formatINR(s80d);
   document.getElementById('sim-nps-val').textContent = formatINR(nps);
-  document.getElementById('sim-hra-val').textContent = formatINR(hra);
+  document.getElementById('sim-sip-val').textContent = `${formatINR(monthlySip)} / mo`;
 
-  const res = calculateTaxComparison({
+  const res = calculateNewRegimeTax({
     grossIncome: income,
     employmentType: window.TaxWiseState.employmentType,
-    sec80C: s80c,
-    sec80D: s80d,
-    sec80CCD1B: nps,
-    hraExemption: hra
+    employerNps: nps
   });
 
+  // 5-year wealth projection at 12% assumed annualized return
+  const r = 0.12 / 12;
+  const n = 60;
+  const projected5YrSip = monthlySip > 0 ? monthlySip * ((Math.pow(1 + r, n) - 1) / r) : 0;
+
   document.getElementById('sim-verdict-box').innerHTML = `
-    <strong>Simulated Recommendation: ${res.recommended}</strong><br/>
-    You pay <strong>${formatINR(res.bestTax)}</strong> and save <strong>${formatINR(res.taxSaved)}</strong> compared to the other regime.
+    <strong>New Tax Regime Payable: ${formatINR(res.totalTax)}</strong> (Net Taxable: ${formatINR(res.netTaxable)})<br/>
+    Tax Saved via Std. Deduction + Sec 80CCD(2) + Rebate: <strong>${formatINR(res.taxSaved)}</strong> |
+    5-Yr Projected SIP Corpus: <strong>${formatINR(projected5YrSip)}</strong>
   `;
 
   document.getElementById('sim-breakdown-table').innerHTML = `
     <table>
       <thead>
         <tr>
-          <th>Component</th>
-          <th>New Regime</th>
-          <th>Old Regime</th>
+          <th>New Regime Slab / Component</th>
+          <th>Rate</th>
+          <th>Tax Amount</th>
         </tr>
       </thead>
       <tbody>
+        <tr><td>Up to ₹4,00,000</td><td>0%</td><td>₹0</td></tr>
+        <tr><td>₹4,00,001 – ₹8,00,000</td><td>5%</td><td>${formatINR(res.slabs.slab1)}</td></tr>
+        <tr><td>₹8,00,001 – ₹12,00,000</td><td>10%</td><td>${formatINR(res.slabs.slab2)}</td></tr>
+        <tr><td>₹12,00,001 – ₹16,00,000</td><td>15%</td><td>${formatINR(res.slabs.slab3)}</td></tr>
+        <tr><td>₹16,00,001 – ₹20,00,000</td><td>20%</td><td>${formatINR(res.slabs.slab4)}</td></tr>
+        <tr><td>₹20,00,001 – ₹24,00,000</td><td>25%</td><td>${formatINR(res.slabs.slab5)}</td></tr>
+        <tr><td>Above ₹24,00,000</td><td>30%</td><td>${formatINR(res.slabs.slab6)}</td></tr>
+        <tr><td>Section 87A Rebate / Relief</td><td>—</td><td>-${formatINR(res.rebate)}</td></tr>
+        <tr><td>Health & Education Cess</td><td>4%</td><td>${formatINR(res.cess)}</td></tr>
         <tr>
-          <td>Gross Income</td>
-          <td>${formatINR(res.grossIncome)}</td>
-          <td>${formatINR(res.grossIncome)}</td>
-        </tr>
-        <tr>
-          <td>Eligible Deductions</td>
-          <td>${formatINR(res.newRegime.stdDed)}</td>
-          <td>${formatINR(res.oldRegime.totalDeductions)}</td>
-        </tr>
-        <tr>
-          <td>Net Taxable Income</td>
-          <td><strong>${formatINR(res.newRegime.taxable)}</strong></td>
-          <td><strong>${formatINR(res.oldRegime.taxable)}</strong></td>
-        </tr>
-        <tr>
-          <td>Sec 87A Rebate</td>
-          <td>-${formatINR(res.newRegime.rebate)}</td>
-          <td>-${formatINR(res.oldRegime.rebate)}</td>
-        </tr>
-        <tr>
-          <td>4% Health & Edu Cess</td>
-          <td>${formatINR(res.newRegime.cess)}</td>
-          <td>${formatINR(res.oldRegime.cess)}</td>
-        </tr>
-        <tr>
-          <td><strong>Total Tax Liability</strong></td>
-          <td><strong class="roi-positive">${formatINR(res.newRegime.totalTax)}</strong></td>
-          <td><strong class="roi-positive">${formatINR(res.oldRegime.totalTax)}</strong></td>
+          <td><strong>Total New Regime Tax</strong></td>
+          <td>—</td>
+          <td><strong class="roi-positive">${formatINR(res.totalTax)}</strong></td>
         </tr>
       </tbody>
     </table>
@@ -491,31 +472,47 @@ function closePlanModal() {
 function handleSavePlan(e) {
   e.preventDefault();
   const idx = Number(document.getElementById('planIndex').value);
+  const monthly = parseFloat(document.getElementById('planMonthly').value) || 0;
+  const enteredValue = parseFloat(document.getElementById('planValue').value) || 0;
+
   const newPlan = {
     name: document.getElementById('planName').value.trim(),
     category: document.getElementById('planCategory').value,
-    roi: parseFloat(document.getElementById('planRoi').value),
-    monthly: parseFloat(document.getElementById('planMonthly').value),
-    value: parseFloat(document.getElementById('planValue').value)
+    roi: parseFloat(document.getElementById('planRoi').value) || 0,
+    monthly: monthly,
+    value: enteredValue > 0 ? enteredValue : monthly * 12
   };
+
   if (idx >= 0) window.TaxWiseState.plans[idx] = newPlan;
   else window.TaxWiseState.plans.unshift(newPlan);
 
   saveState();
   closePlanModal();
   renderDashboard();
+  syncSimulatorWithActuals();
+
+  const updated = getAggregatedProfile();
+  showStatusToast(
+    `Saved "${newPlan.name}" (${newPlan.category}). Total Corpus: ${formatINR(updated.totalCorpus)} | ` +
+    `New Regime Tax Payable: ${formatINR(updated.taxReport.totalTax)}`
+  );
 }
 
 function deletePlan(idx) {
+  const removed = window.TaxWiseState.plans[idx];
   window.TaxWiseState.plans.splice(idx, 1);
   saveState();
   renderDashboard();
+  syncSimulatorWithActuals();
+  if (removed) showStatusToast(`Removed "${removed.name}" and updated New Regime summary.`);
 }
 
 function resetDemoData() {
   window.TaxWiseState = structuredClone(DEFAULT_STATE);
   saveState();
   renderDashboard();
+  syncSimulatorWithActuals();
+  showStatusToast('Sample profile restored.');
 }
 
 function openExpenseModal() {
@@ -526,21 +523,23 @@ function closeExpenseModal() {
 }
 function handleSaveExpense(e) {
   e.preventDefault();
+  const title = document.getElementById('expMerchant').value.trim();
   window.TaxWiseState.receipts.unshift({
-    title: document.getElementById('expMerchant').value.trim(),
+    title,
     section: document.getElementById('expSection').value,
-    amount: parseFloat(document.getElementById('expAmount').value),
+    amount: parseFloat(document.getElementById('expAmount').value) || 0,
     icon: '🧾'
   });
   saveState();
   closeExpenseModal();
   renderDashboard();
+  showStatusToast(`Logged "${title}" to your financial receipts.`);
 }
 
 function openProfileModal() {
   document.getElementById('profGrossIncome').value = window.TaxWiseState.grossIncome;
   document.getElementById('profEmployment').value = window.TaxWiseState.employmentType;
-  document.getElementById('profHra').value = window.TaxWiseState.hraExemption;
+  document.getElementById('profBasicSalary').value = window.TaxWiseState.basicSalary;
   document.getElementById('profileModal').classList.add('open');
 }
 function closeProfileModal() {
@@ -548,16 +547,18 @@ function closeProfileModal() {
 }
 function handleSaveProfile(e) {
   e.preventDefault();
-  window.TaxWiseState.grossIncome = parseFloat(document.getElementById('profGrossIncome').value);
+  window.TaxWiseState.grossIncome = parseFloat(document.getElementById('profGrossIncome').value) || 0;
   window.TaxWiseState.employmentType = document.getElementById('profEmployment').value;
-  window.TaxWiseState.hraExemption = parseFloat(document.getElementById('profHra').value);
+  window.TaxWiseState.basicSalary = parseFloat(document.getElementById('profBasicSalary').value) || 0;
   saveState();
   closeProfileModal();
   renderDashboard();
+  syncSimulatorWithActuals();
+  showStatusToast('Tax profile updated and New Regime tax recalculated.');
 }
 
 // =========================================================================
-// AI TAX & FINANCIAL ADVISOR CHATBOT
+// AI TAX & WEALTH ADVISOR CHATBOT
 // =========================================================================
 function toggleFloatingChat(forceOpen) {
   const box = document.getElementById('floating-chat-box');
@@ -609,17 +610,16 @@ async function handleChatSubmit(e, inputId, containerId) {
     }
   } catch (_) {}
 
-  // Built-in Rule-Based Explainable Tax Advisor Fallback
   const r = profile.taxReport;
-  const gap80C = Math.max(0, 150000 - profile.annual80C);
-  const gapNPS = Math.max(0, 50000 - profile.annualNPS);
+  const npsGap = Math.max(0, profile.maxNpsCap - profile.annualEmployerNps);
 
   const reply =
-    `TaxWise AI Analysis for Gross Income ${formatINR(profile.grossIncome)}:\n` +
-    `• Optimal Regime: ${r.recommended} (saves ${formatINR(r.taxSaved)})\n` +
-    `• New Regime Tax: ${formatINR(r.newRegime.totalTax)} | Old Regime Tax: ${formatINR(r.oldRegime.totalTax)}\n` +
-    `• Unused Section 80C Room: ${formatINR(gap80C)} | Unused NPS 80CCD(1B) Room: ${formatINR(gapNPS)}\n` +
-    `• Active Plans Tracked: ${profile.activePlans.length} (Total Corpus: ${formatINR(profile.totalCorpus)})`;
+    `TaxWise AI New Regime Summary for Gross Income ${formatINR(profile.grossIncome)}:\n` +
+    `• Standard Deduction + Eligible NPS: ${formatINR(r.totalDeductions)}\n` +
+    `• Net Taxable Income: ${formatINR(r.netTaxable)}\n` +
+    `• New Regime Tax Payable: ${formatINR(r.totalTax)} (Rebate: ${formatINR(r.rebate)} | Cess: ${formatINR(r.cess)})\n` +
+    `• Additional Employer NPS Sec 80CCD(2) Room: ${formatINR(npsGap)}\n` +
+    `• Active Plans: ${profile.activePlans.length} (Total Corpus: ${formatINR(profile.totalCorpus)})`;
 
   appendChatMessage(containerId, reply, 'bot');
 }
