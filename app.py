@@ -9,13 +9,12 @@ from flask import Flask, render_template, request, redirect, url_for, session, j
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "taxwise-ai-secret-key")
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "taxwise.db"))
+DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "taxwise.db"))
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
-def now_ist():
-    return datetime.now(IST).strftime("%d %b %Y, %I:%M %p")
+def now_ist_str():
+    return datetime.now(IST).strftime("%d %b %Y, %I:%M:%S %p")
 
 
 def get_db():
@@ -25,51 +24,155 @@ def get_db():
 
 
 def init_db():
-    with get_db() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS login_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_name TEXT NOT NULL,
-                email TEXT NOT NULL,
-                taxpayer_category TEXT NOT NULL,
-                action_type TEXT NOT NULL,
-                ip_address TEXT,
-                logged_in_at TEXT NOT NULL
-            )
-        """)
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS tax_calculations (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_name TEXT NOT NULL,
-                email TEXT NOT NULL,
-                taxpayer_category TEXT NOT NULL,
-                gross_income REAL NOT NULL,
-                basic_salary REAL NOT NULL,
-                std_deduction REAL NOT NULL,
-                employer_nps REAL NOT NULL,
-                total_deductions REAL NOT NULL,
-                net_taxable REAL NOT NULL,
-                rebate REAL NOT NULL,
-                cess REAL NOT NULL,
-                total_tax REAL NOT NULL,
-                tax_saved REAL NOT NULL,
-                total_corpus REAL NOT NULL,
-                plans_count INTEGER NOT NULL,
-                event_source TEXT NOT NULL,
-                calculated_at TEXT NOT NULL
-            )
-        """)
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS user_states (
-                user_key TEXT PRIMARY KEY,
-                state_json TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-        """)
-        conn.commit()
+    conn = get_db()
+    cur = conn.cursor()
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS login_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_name TEXT NOT NULL,
+            user_email TEXT NOT NULL,
+            taxpayer_category TEXT NOT NULL,
+            action_type TEXT NOT NULL,
+            ip_address TEXT,
+            logged_in_at TEXT NOT NULL
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS tax_calculations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_name TEXT NOT NULL,
+            user_email TEXT NOT NULL,
+            taxpayer_category TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            gross_income REAL NOT NULL,
+            basic_salary REAL NOT NULL,
+            std_deduction REAL NOT NULL,
+            employer_nps REAL NOT NULL,
+            total_deductions REAL NOT NULL,
+            net_taxable_income REAL NOT NULL,
+            tax_payable REAL NOT NULL,
+            tax_saved REAL NOT NULL,
+            total_corpus REAL NOT NULL,
+            active_plans_count INTEGER NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS user_states (
+            user_email TEXT PRIMARY KEY,
+            user_name TEXT NOT NULL,
+            state_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+    """)
+
+    conn.commit()
+    conn.close()
 
 
 init_db()
+
+
+def compute_new_regime_snapshot(state_data, category="salaried"):
+    gross_income = float(state_data.get("grossIncome", 1450000))
+    basic_salary = float(state_data.get("basicSalary", 725000))
+    emp_type = state_data.get("employmentType", category or "salaried")
+    plans = state_data.get("plans", [])
+
+    annual_nps = 0.0
+    total_corpus = 0.0
+    for p in plans:
+        annual = float(p.get("monthly", 0)) * 12.0
+        total_corpus += float(p.get("value", 0))
+        if p.get("category") == "Employer NPS 80CCD(2)":
+            annual_nps += annual
+
+    is_salaried = emp_type == "salaried"
+    std_ded = min(75000.0, gross_income) if is_salaried else 0.0
+    max_nps_cap = round(basic_salary * 0.14) if is_salaried else 0.0
+    eligible_nps = min(annual_nps, max_nps_cap if max_nps_cap > 0 else annual_nps) if is_salaried else 0.0
+    total_deductions = std_ded + eligible_nps
+    net_taxable = max(0.0, gross_income - total_deductions)
+
+    def slab_tax(amt):
+        t = 0.0
+        if amt > 2400000:
+            t += (amt - 2400000) * 0.30
+        if amt > 2000000:
+            t += (min(amt, 2400000) - 2000000) * 0.25
+        if amt > 1600000:
+            t += (min(amt, 2000000) - 1600000) * 0.20
+        if amt > 1200000:
+            t += (min(amt, 1600000) - 1200000) * 0.15
+        if amt > 800000:
+            t += (min(amt, 1200000) - 800000) * 0.10
+        if amt > 400000:
+            t += (min(amt, 800000) - 400000) * 0.05
+        return t
+
+    base_tax = slab_tax(net_taxable)
+    if net_taxable <= 1200000:
+        rebate = min(base_tax, 60000.0)
+    elif base_tax > (net_taxable - 1200000):
+        rebate = base_tax - (net_taxable - 1200000)
+    else:
+        rebate = 0.0
+
+    tax_after_rebate = max(0.0, base_tax - rebate)
+    total_tax = round(tax_after_rebate * 1.04)
+    unadjusted_tax = round(slab_tax(gross_income) * 1.04)
+    tax_saved = max(0.0, unadjusted_tax - total_tax)
+
+    return {
+        "gross_income": gross_income,
+        "basic_salary": basic_salary,
+        "std_deduction": std_ded,
+        "employer_nps": eligible_nps,
+        "total_deductions": total_deductions,
+        "net_taxable_income": net_taxable,
+        "tax_payable": total_tax,
+        "tax_saved": tax_saved,
+        "total_corpus": total_corpus,
+        "active_plans_count": len(plans),
+    }
+
+
+def record_calculation_row(user_name, user_email, category, event_type, state_data):
+    snap = compute_new_regime_snapshot(state_data, category)
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO tax_calculations (
+            user_name, user_email, taxpayer_category, event_type,
+            gross_income, basic_salary, std_deduction, employer_nps,
+            total_deductions, net_taxable_income, tax_payable, tax_saved,
+            total_corpus, active_plans_count, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            user_name,
+            user_email,
+            category,
+            event_type,
+            snap["gross_income"],
+            snap["basic_salary"],
+            snap["std_deduction"],
+            snap["employer_nps"],
+            snap["total_deductions"],
+            snap["net_taxable_income"],
+            snap["tax_payable"],
+            snap["tax_saved"],
+            snap["total_corpus"],
+            snap["active_plans_count"],
+            now_ist_str(),
+        ),
+    )
+    conn.commit()
+    conn.close()
 
 
 @app.route("/")
@@ -84,7 +187,7 @@ def login():
     if request.method == "POST":
         action = (request.form.get("action") or "login").strip()
         full_name = (request.form.get("full_name") or "").strip()
-        email = (request.form.get("email") or request.form.get("username") or "").strip()
+        email = (request.form.get("email") or request.form.get("username") or "").strip().lower()
         category = request.form.get("taxpayer_category", "salaried")
 
         if not email and not full_name:
@@ -95,24 +198,63 @@ def login():
             if full_name
             else (email.split("@")[0].replace(".", " ").title() if email else "Taxpayer")
         )
-        user_email = email or f"{display_name.lower().replace(' ', '.')}@taxwise.local"
-        action_label = "Create Account" if action == "register" else "Sign In"
-        forwarded_for = request.headers.get("X-Forwarded-For", request.remote_addr or "127.0.0.1")
-        client_ip = forwarded_for.split(",")[0].strip()
+        user_email = email or f"{display_name.lower().replace(' ', '_')}@taxwise.local"
+        client_ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "Unknown").split(",")[0].strip()
 
         session["user"] = display_name
         session["user_email"] = user_email
         session["taxpayer_category"] = category
 
-        with get_db() as conn:
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO login_logs (user_name, user_email, taxpayer_category, action_type, ip_address, logged_in_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                display_name,
+                user_email,
+                category,
+                "Create Account" if action == "register" else "Sign In",
+                client_ip,
+                now_ist_str(),
+            ),
+        )
+        cur.execute("SELECT state_json FROM user_states WHERE user_email = ?", (user_email,))
+        existing = cur.fetchone()
+        conn.commit()
+        conn.close()
+
+        # Log initial calculation snapshot upon login
+        if existing:
+            saved_state = json.loads(existing["state_json"])
+            record_calculation_row(display_name, user_email, category, "Login Session Sync", saved_state)
+        else:
+            default_state = {
+                "grossIncome": 1450000,
+                "employmentType": category,
+                "basicSalary": 725000,
+                "plans": [
+                    {"name": "Corporate NPS Tier-I (Employer)", "category": "Employer NPS 80CCD(2)", "monthly": 5000, "value": 135000, "roi": 11.2},
+                    {"name": "Nifty 50 Index Direct SIP", "category": "Equity / Index SIP", "monthly": 7500, "value": 185000, "roi": 14.5},
+                    {"name": "Public Provident Fund (PPF)", "category": "PPF (Tax-Free EEE)", "monthly": 2500, "value": 105000, "roi": 7.1},
+                    {"name": "Kotak Equity Arbitrage & Gold ETF", "category": "Arbitrage / Gold ETF", "monthly": 2500, "value": 60000, "roi": 8.4},
+                ],
+                "receipts": [
+                    {"title": "HDFC Ergo Family Health Cover", "section": "Health & Insurance", "amount": 25000, "icon": "🏥"},
+                    {"title": "Bengaluru House Rent Outflow", "section": "Rent / Housing", "amount": 180000, "icon": "🏠"},
+                    {"title": "Professional Certification Fee", "section": "Education / Upskilling", "amount": 15000, "icon": "🎓"},
+                ],
+            }
+            conn = get_db()
             conn.execute(
-                """
-                INSERT INTO login_logs (user_name, email, taxpayer_category, action_type, ip_address, logged_in_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (display_name, user_email, category, action_label, client_ip, now_ist()),
+                "INSERT INTO user_states (user_email, user_name, state_json, updated_at) VALUES (?, ?, ?, ?)",
+                (user_email, display_name, json.dumps(default_state), now_ist_str()),
             )
             conn.commit()
+            conn.close()
+            record_calculation_row(display_name, user_email, category, "Initial Profile Created", default_state)
 
         return redirect(url_for("dashboard"))
 
@@ -130,133 +272,111 @@ def logout():
 @app.route("/dashboard")
 def dashboard():
     user_name = session.get("user", "Sadhana")
+    user_email = session.get("user_email", "sadhana@taxwise.local")
     taxpayer_category = session.get("taxpayer_category", "salaried")
     return render_template(
         "dashboard.html",
         user_name=user_name,
+        user_email=user_email,
         taxpayer_category=taxpayer_category,
     )
 
 
 @app.route("/api/state", methods=["GET", "POST"])
 def tax_profile_state():
-    user_name = session.get("user", "Guest Taxpayer")
-    user_key = session.get("user_email") or user_name
+    user_email = session.get("user_email") or "guest@taxwise.local"
+    user_name = session.get("user") or "Taxpayer"
+    category = session.get("taxpayer_category") or "salaried"
 
     if request.method == "POST":
         payload = request.get_json(silent=True) or {}
-        state_data = payload.get("state", payload)
-        summary = payload.get("summary")
-        event_source = payload.get("eventSource")
+        event_type = payload.pop("_eventType", "Calculation Updated")
 
-        with get_db() as conn:
-            conn.execute(
-                """
-                INSERT INTO user_states (user_key, state_json, updated_at)
-                VALUES (?, ?, ?)
-                ON CONFLICT(user_key) DO UPDATE SET
-                    state_json = excluded.state_json,
-                    updated_at = excluded.updated_at
-                """,
-                (user_key, json.dumps(state_data), now_ist()),
-            )
+        conn = get_db()
+        conn.execute(
+            """
+            INSERT INTO user_states (user_email, user_name, state_json, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_email) DO UPDATE SET
+                user_name = excluded.user_name,
+                state_json = excluded.state_json,
+                updated_at = excluded.updated_at
+            """,
+            (user_email, user_name, json.dumps(payload), now_ist_str()),
+        )
+        conn.commit()
+        conn.close()
 
-            if summary and event_source:
-                tax_report = summary.get("taxReport", {})
-                plans = summary.get("activePlans", [])
-                conn.execute(
-                    """
-                    INSERT INTO tax_calculations (
-                        user_name, email, taxpayer_category, gross_income, basic_salary,
-                        std_deduction, employer_nps, total_deductions, net_taxable,
-                        rebate, cess, total_tax, tax_saved, total_corpus,
-                        plans_count, event_source, calculated_at
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        user_name,
-                        user_key,
-                        summary.get("employmentType", "salaried"),
-                        float(summary.get("grossIncome", 0)),
-                        float(summary.get("basicSalary", 0)),
-                        float(tax_report.get("stdDed", 0)),
-                        float(tax_report.get("npsDed", 0)),
-                        float(tax_report.get("totalDeductions", 0)),
-                        float(tax_report.get("netTaxable", 0)),
-                        float(tax_report.get("rebate", 0)),
-                        float(tax_report.get("cess", 0)),
-                        float(tax_report.get("totalTax", 0)),
-                        float(tax_report.get("taxSaved", 0)),
-                        float(summary.get("totalCorpus", 0)),
-                        len(plans),
-                        event_source,
-                        now_ist(),
-                    ),
-                )
-            conn.commit()
-
+        record_calculation_row(user_name, user_email, category, event_type, payload)
         return jsonify({"status": "saved"})
 
-    with get_db() as conn:
-        row = conn.execute(
-            "SELECT state_json FROM user_states WHERE user_key = ?", (user_key,)
-        ).fetchone()
+    conn = get_db()
+    row = conn.execute("SELECT state_json FROM user_states WHERE user_email = ?", (user_email,)).fetchone()
+    conn.close()
     if row:
-        try:
-            return jsonify(json.loads(row["state_json"]))
-        except Exception:
-            pass
+        return jsonify(json.loads(row["state_json"]))
     return jsonify({})
 
 
 @app.route("/api/records", methods=["GET"])
 def get_database_records():
-    with get_db() as conn:
+    scope = request.args.get("scope", "all")
+    user_email = session.get("user_email") or ""
+
+    conn = get_db()
+    if scope == "mine" and user_email:
+        calc_rows = conn.execute(
+            "SELECT * FROM tax_calculations WHERE user_email = ? ORDER BY id DESC LIMIT 100",
+            (user_email,),
+        ).fetchall()
+        login_rows = conn.execute(
+            "SELECT * FROM login_logs WHERE user_email = ? ORDER BY id DESC LIMIT 100",
+            (user_email,),
+        ).fetchall()
+    else:
         calc_rows = conn.execute(
             "SELECT * FROM tax_calculations ORDER BY id DESC LIMIT 100"
         ).fetchall()
         login_rows = conn.execute(
             "SELECT * FROM login_logs ORDER BY id DESC LIMIT 100"
         ).fetchall()
+    conn.close()
 
     return jsonify({
         "calculations": [dict(r) for r in calc_rows],
         "logins": [dict(r) for r in login_rows],
+        "current_email": user_email,
     })
 
 
-@app.route("/api/records/export.csv", methods=["GET"])
+@app.route("/api/export/calculations.csv", methods=["GET"])
 def export_calculations_csv():
-    with get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM tax_calculations ORDER BY id DESC"
-        ).fetchall()
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM tax_calculations ORDER BY id DESC").fetchall()
+    conn.close()
 
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow([
-        "ID", "Timestamp", "User Name", "Email", "Category",
+        "ID", "Date & Time (IST)", "User Name", "Email", "Category", "Event",
         "Gross Income (INR)", "Basic Salary (INR)", "Std Deduction (INR)",
         "Employer NPS 80CCD(2) (INR)", "Total Deductions (INR)",
-        "Net Taxable Income (INR)", "Sec 87A Rebate (INR)", "4% Cess (INR)",
-        "Final Tax Payable (INR)", "Tax Saved (INR)", "Portfolio Corpus (INR)",
-        "Active Plans", "Trigger Event"
+        "Net Taxable Income (INR)", "Tax Payable (INR)", "Tax Saved (INR)",
+        "Total Portfolio Corpus (INR)", "Active Plans Count"
     ])
     for r in rows:
         writer.writerow([
-            r["id"], r["calculated_at"], r["user_name"], r["email"], r["taxpayer_category"],
-            r["gross_income"], r["basic_salary"], r["std_deduction"],
-            r["employer_nps"], r["total_deductions"],
-            r["net_taxable"], r["rebate"], r["cess"],
-            r["total_tax"], r["tax_saved"], r["total_corpus"],
-            r["plans_count"], r["event_source"]
+            r["id"], r["created_at"], r["user_name"], r["user_email"],
+            r["taxpayer_category"], r["event_type"], r["gross_income"],
+            r["basic_salary"], r["std_deduction"], r["employer_nps"],
+            r["total_deductions"], r["net_taxable_income"], r["tax_payable"],
+            r["tax_saved"], r["total_corpus"], r["active_plans_count"]
         ])
 
     return Response(
         output.getvalue(),
         mimetype="text/csv",
-        headers={"Content-Disposition": "attachment; filename=taxwise_calculations.csv"},
+        headers={"Content-Disposition": "attachment; filename=taxwise_calculations_history.csv"},
     )
 
 
