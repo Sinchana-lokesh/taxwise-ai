@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TaxWise AI — New Regime Tax Planning & Wealth Dashboard</title>
-  <script src="[https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js](https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js)"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"
+          onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';"></script>
   <style>
     :root {
       --bg-page: #F3F6F4;
@@ -198,9 +199,15 @@
     /* Main Grids */
     .main-grid {
       display: grid;
-      grid-template-columns: 1.8fr 1fr;
+      grid-template-columns: 1.75fr 1fr;
       gap: 20px;
       margin-bottom: 20px;
+    }
+    .equal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 20px;
+      align-items: center;
     }
     .card-header {
       display: flex;
@@ -220,7 +227,8 @@
       border: none;
       cursor: pointer;
     }
-    .chart-wrapper { position: relative; height: 230px; width: 100%; }
+    .chart-wrapper { position: relative; height: 240px; min-height: 240px; width: 100%; }
+    .svg-fallback-box { width: 100%; height: 100%; display: none; }
     .regime-summary-strip {
       margin-top: 14px;
       padding: 11px 14px;
@@ -234,7 +242,7 @@
       gap: 10px;
     }
     /* Donut & Legend */
-    .donut-wrapper { position: relative; height: 180px; width: 180px; margin: 0 auto 14px; }
+    .donut-wrapper { position: relative; height: 190px; width: 190px; margin: 0 auto 14px; }
     .donut-center {
       position: absolute;
       inset: 0;
@@ -249,8 +257,31 @@
     .allocation-legend { display: flex; flex-direction: column; gap: 8px; }
     .legend-row { display: flex; justify-content: space-between; font-size: 13px; }
     .legend-left { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-    .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
     .legend-pct { font-weight: 600; }
+    /* Chart Mode Toggle */
+    .chart-mode-toggle {
+      display: inline-flex;
+      background: #E5ECE8;
+      padding: 3px;
+      border-radius: 9px;
+      gap: 3px;
+    }
+    .chart-mode-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .chart-mode-btn.active {
+      background: #FFF;
+      color: var(--brand);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
     /* AI Recommendations */
     .recommendations-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
     .rec-card {
@@ -386,7 +417,7 @@
     }
     .chip-btn:hover, .chip-btn.active { background: var(--brand); color: #FFF; border-color: var(--brand); }
     .chat-window {
-      height: 440px;
+      height: 450px;
       overflow-y: auto;
       background: var(--bg-page);
       border: 1px solid var(--border);
@@ -400,7 +431,7 @@
     .chat-msg { display: flex; }
     .chat-msg.user { justify-content: flex-end; }
     .chat-bubble {
-      max-width: 82%;
+      max-width: 84%;
       padding: 12px 15px;
       border-radius: 14px;
       font-size: 13.5px;
@@ -426,31 +457,10 @@
     }
     .chat-chart-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
     .chat-chart-sub { font-size: 11.5px; color: var(--muted); }
-    .chart-mode-toggle {
-      display: inline-flex;
-      background: #E5ECE8;
-      padding: 2px;
-      border-radius: 8px;
-      gap: 2px;
-    }
-    .chart-mode-btn {
-      border: none;
-      background: transparent;
-      padding: 4px 9px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      cursor: pointer;
-    }
-    .chart-mode-btn.active {
-      background: #FFF;
-      color: var(--brand);
-      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
-    }
     .chat-chart-canvas-wrap {
       position: relative;
       height: 220px;
+      min-height: 220px;
       width: 100%;
       margin: 6px 0 10px;
     }
@@ -488,7 +498,7 @@
     }
     .floating-chat-box {
       display: none;
-      width: 390px;
+      width: 400px;
       max-width: calc(100vw - 32px);
       background: #FFF;
       border: 1px solid var(--border);
@@ -508,7 +518,7 @@
       font-size: 14px;
     }
     .floating-chat-messages {
-      height: 310px;
+      height: 320px;
       overflow-y: auto;
       padding: 12px;
       background: var(--bg-page);
@@ -516,11 +526,11 @@
       flex-direction: column;
       gap: 8px;
     }
-    .floating-chat-messages .chat-bubble { max-width: 94%; }
+    .floating-chat-messages .chat-bubble { max-width: 95%; }
     .floating-chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
     @media (max-width: 1024px) {
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .main-grid, .recommendations-grid { grid-template-columns: 1fr; }
+      .main-grid, .equal-grid, .recommendations-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
       .nav-tabs { display: none; }
@@ -558,7 +568,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Tax Planning & Portfolio Dashboard</h1>
-        <p class="page-subtitle">New Tax Regime computation, personalized wealth allocation, and database-backed audit history.</p>
+        <p class="page-subtitle">New Tax Regime computation, visual investment comparisons, and database-backed audit history.</p>
       </div>
       <div class="header-buttons">
         <button class="btn-secondary" onclick="openProfileModal()">Edit Income & Profile</button>
@@ -619,6 +629,7 @@
         </div>
       </div>
 
+      <!-- ROW 1 CHARTS: NEW REGIME TAX BAR CHART + PORTFOLIO DONUT CHART -->
       <div class="main-grid">
         <div class="card">
           <div class="card-header">
@@ -628,7 +639,10 @@
             </div>
             <button class="link-action" onclick="switchTab('records', document.querySelector('[data-tab=records]'))">View Saved History &rarr;</button>
           </div>
-          <div class="chart-wrapper"><canvas id="regimeChart"></canvas></div>
+          <div class="chart-wrapper">
+            <canvas id="regimeChart"></canvas>
+            <div id="regimeChartFallback" class="svg-fallback-box"></div>
+          </div>
           <div class="regime-summary-strip" id="regime-summary-strip"></div>
         </div>
 
@@ -641,6 +655,7 @@
           </div>
           <div class="donut-wrapper">
             <canvas id="allocationChart"></canvas>
+            <div id="allocationChartFallback" class="svg-fallback-box"></div>
             <div class="donut-center">
               <span class="donut-center-label">Total Corpus</span>
               <span class="donut-center-value" id="donut-total-assets">₹4.85L</span>
@@ -650,408 +665,16 @@
         </div>
       </div>
 
-      <div class="card" style="margin-bottom: 20px;">
-        <div class="card-header" style="margin-bottom: 12px;">
-          <div>
-            <h2 class="card-title">AI-Based Personalized Tax & Wealth Recommendations (Explainable)</h2>
-            <p class="card-subtitle">Generated dynamically from your New Regime income profile, Employer NPS headroom, and investment mix</p>
-          </div>
-          <button class="link-action" onclick="switchTab('advisor', document.querySelector('[data-tab=advisor]'))">Ask AI Advisor</button>
-        </div>
-        <div class="recommendations-grid" id="ai-recommendations-grid"></div>
-      </div>
-
-      <div class="main-grid">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Active Investment & Tax-Advantaged Plans</h2>
-              <p class="card-subtitle">User-configured SIPs & Employer NPS plans feeding into your tax & wealth profile</p>
-            </div>
-            <button class="link-action" onclick="switchTab('plans', document.querySelector('[data-tab=plans]'))">Manage All Plans</button>
-          </div>
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr>
-                  <th>Plan Name</th>
-                  <th>Category / Tax Benefit</th>
-                  <th>Annual Contribution</th>
-                  <th>Current Corpus</th>
-                  <th>Est. ROI</th>
-                </tr>
-              </thead>
-              <tbody id="overview-plans-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Recorded Financial Receipts & Outflows</h2>
-              <p class="card-subtitle">Logged insurance, rent & annual expenses</p>
-            </div>
-            <button class="link-action" onclick="openExpenseModal()">+ Add Receipt</button>
-          </div>
-          <div class="expense-list" id="overview-expenses-list"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: TAX-IMPACT SIMULATOR -->
-    <section id="tab-simulator" class="view-section">
-      <div class="main-grid">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Interactive New Regime Tax-Impact Simulator</h2>
-              <p class="card-subtitle">Adjust gross income, Employer NPS (Sec 80CCD(2)), and monthly SIPs to observe real-time New Regime tax & corpus impact.</p>
-            </div>
-            <button class="btn-secondary btn-sm" onclick="syncSimulatorWithActuals()">Reset to My Actuals</button>
-          </div>
-          <div class="sim-controls">
-            <div class="sim-slider-group">
-              <div class="sim-slider-top">
-                <label for="sim-income">Simulated Annual Gross Income</label>
-                <span class="sim-val" id="sim-income-val">₹14,50,000</span>
-              </div>
-              <input type="range" id="sim-income" min="300000" max="5000000" step="25000" value="1450000" oninput="runSimulator()" />
-            </div>
-            <div class="sim-slider-group">
-              <div class="sim-slider-top">
-                <label for="sim-nps">Employer NPS Contribution — Sec 80CCD(2) (Up to 14% of Basic)</label>
-                <span class="sim-val" id="sim-nps-val">₹60,000</span>
-              </div>
-              <input type="range" id="sim-nps" min="0" max="250000" step="5000" value="60000" oninput="runSimulator()" />
-            </div>
-            <div class="sim-slider-group">
-              <div class="sim-slider-top">
-                <label for="sim-sip">Monthly Wealth SIP (Equity / Arbitrage / Gold / PPF)</label>
-                <span class="sim-val" id="sim-sip-val">₹12,500 / mo</span>
-              </div>
-              <input type="range" id="sim-sip" min="0" max="100000" step="2500" value="12500" oninput="runSimulator()" />
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">New Tax Regime Slab Breakdown</h2>
-              <p class="card-subtitle">Step-by-step calculation including ₹75k Std. Deduction, Sec 87A rebate & 4% cess</p>
-            </div>
-          </div>
-          <div id="sim-verdict-box" class="sim-verdict-box"></div>
-          <div id="sim-breakdown-table"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: INVESTMENT & TAX PLANS MANAGER -->
-    <section id="tab-plans" class="view-section">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Your Investment & Tax-Advantaged Plans</h2>
-            <p class="card-subtitle">Add, edit, or delete Employer NPS (Sec 80CCD(2)), Equity SIPs, PPF, and Gold/Arbitrage funds.</p>
-          </div>
-          <div class="header-buttons">
-            <button class="btn-secondary" onclick="resetDemoData()">Reset Sample Profile</button>
-            <button class="btn-primary" onclick="openPlanModal()">+ Add Investment Plan</button>
-          </div>
-        </div>
-        <div class="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th>Plan Name</th>
-                <th>Category / Tax Benefit</th>
-                <th>Monthly SIP</th>
-                <th>Annual Contribution</th>
-                <th>Current Corpus</th>
-                <th>Expected ROI</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="full-plans-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: AI TAX ADVISOR (CHATBOT) -->
-    <section id="tab-advisor" class="view-section">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">AI Tax Planning & Advisory Chatbot</h2>
-            <p class="card-subtitle">Compare investment options with visual charts, inspect New Regime slabs, or optimize Employer NPS Sec 80CCD(2).</p>
-          </div>
-          <div class="quick-prompts">
-            <button class="chip-btn" onclick="sendQuickPrompt('Compare different investment options for me with a pie chart')">Compare Investment Options</button>
-            <button class="chip-btn" onclick="sendQuickPrompt('Explain how my New Regime tax liability is calculated step by step')">Explain My Tax</button>
-            <button class="chip-btn" onclick="sendQuickPrompt('How can Employer NPS Sec 80CCD(2) reduce my New Regime tax?')">Optimize Employer NPS</button>
-          </div>
-        </div>
-        <div class="chat-window" id="advisor-messages">
-          <div class="chat-msg bot">
-            <div class="chat-bubble">Welcome to TaxWise AI! Ask me to compare investment options (Employer NPS, Equity SIPs, PPF, Arbitrage & Gold ETFs) to generate an interactive Pie & Bar chart, or ask for a step-by-step New Regime tax breakdown.</div>
-          </div>
-        </div>
-        <form class="chat-input-bar" onsubmit="handleChatSubmit(event, 'advisor-input', 'advisor-messages')">
-          <input type="text" id="advisor-input" placeholder="Ask: Compare investment options, or explain New Regime tax..." required />
-          <button type="submit" class="btn-primary">Send</button>
-        </form>
-      </div>
-    </section>
-
-    <!-- TAB 5: DATABASE HISTORY & RECORDS -->
-    <section id="tab-records" class="view-section">
-      <div class="kpi-grid">
-        <div class="card">
-          <div class="kpi-top">
-            <span class="kpi-label">Total Tax Calculations Stored</span>
-            <div class="kpi-icon">&#128202;</div>
-          </div>
-          <div class="kpi-value" id="db-calc-count">0</div>
-          <div class="kpi-meta"><span class="trend-badge">SQLite DB</span><span>auto-logged snapshots</span></div>
-        </div>
-
-        <div class="card">
-          <div class="kpi-top">
-            <span class="kpi-label">Total Login Sessions</span>
-            <div class="kpi-icon">&#128274;</div>
-          </div>
-          <div class="kpi-value" id="db-login-count">0</div>
-          <div class="kpi-meta"><span class="trend-badge">Audit Trail</span><span>sign-ins & registrations</span></div>
-        </div>
-
-        <div class="card">
-          <div class="kpi-top">
-            <span class="kpi-label">Latest Recorded Tax</span>
-            <div class="kpi-icon">&#8377;</div>
-          </div>
-          <div class="kpi-value" id="db-latest-tax">₹0</div>
-          <div class="kpi-meta"><span class="trend-badge">New Regime</span><span>most recent entry</span></div>
-        </div>
-
-        <div class="card">
-          <div class="kpi-top">
-            <span class="kpi-label">Latest Recorded Corpus</span>
-            <div class="kpi-icon">&#128188;</div>
-          </div>
-          <div class="kpi-value" id="db-latest-corpus">₹0</div>
-          <div class="kpi-meta"><span class="trend-badge">Portfolio</span><span>most recent entry</span></div>
-        </div>
-      </div>
-
-      <!-- TABLE 1: TAX CALCULATION HISTORY -->
+      <!-- ROW 2 CHART: INVESTMENT OPTIONS COMPARISON PIE / BAR CHART ON MAIN DASHBOARD -->
       <div class="card" style="margin-bottom: 20px;">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Tax Calculation History Table</h2>
-            <p class="card-subtitle">Every profile update, investment change, and manual snapshot recorded with full income & deduction breakdown.</p>
+            <h2 class="card-title">Recommended New-Regime Investment Options Comparison</h2>
+            <p class="card-subtitle" id="dash-comp-subtitle">Visual allocation share & expected annual return across tax-efficient instruments</p>
           </div>
-          <div class="header-buttons">
-            <button type="button" class="chip-btn active" id="scope-all-btn" onclick="setRecordsScope('all')">All Users</button>
-            <button type="button" class="chip-btn" id="scope-mine-btn" onclick="setRecordsScope('mine')">My Records Only</button>
-            <button type="button" class="btn-secondary btn-sm" onclick="saveManualSnapshot()">+ Save Snapshot Now</button>
-            <a href="/api/export/calculations.csv" class="btn-primary btn-sm" style="text-decoration:none;">Export CSV</a>
-          </div>
-        </div>
-        <div class="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Date & Time (IST)</th>
-                <th>User</th>
-                <th>Event</th>
-                <th>Gross Income</th>
-                <th>Std. Ded + NPS</th>
-                <th>Net Taxable</th>
-                <th>Tax Payable</th>
-                <th>Tax Saved</th>
-                <th>Portfolio Corpus</th>
-              </tr>
-            </thead>
-            <tbody id="db-calculations-tbody">
-              <tr><td colspan="10" style="text-align:center;color:var(--muted);">Loading calculation records...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- TABLE 2: LOGIN & SESSION LOGS -->
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Login & Registration Activity Table</h2>
-            <p class="card-subtitle">Complete log of user sign-ins, account creations, categories, and timestamps.</p>
-          </div>
-          <button type="button" class="btn-secondary btn-sm" onclick="loadRecordsTable()">Refresh Tables</button>
-        </div>
-        <div class="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Date & Time (IST)</th>
-                <th>User Name</th>
-                <th>Email Address</th>
-                <th>Taxpayer Category</th>
-                <th>Action</th>
-                <th>IP Address</th>
-              </tr>
-            </thead>
-            <tbody id="db-logins-tbody">
-              <tr><td colspan="7" style="text-align:center;color:var(--muted);">Loading login records...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- MODAL 1: ADD / EDIT PLAN -->
-  <div class="modal-backdrop" id="planModal">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 class="modal-title" id="planModalTitle">Add Investment / Tax Plan</h3>
-        <button class="close-modal" onclick="closePlanModal()">&times;</button>
-      </div>
-      <form id="planForm" onsubmit="handleSavePlan(event)">
-        <input type="hidden" id="planIndex" value="-1" />
-        <div class="form-group">
-          <label for="planName">Plan / Instrument Name</label>
-          <input type="text" id="planName" placeholder="e.g., Corporate NPS Tier-I or Nifty 50 Index SIP" required />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="planCategory">Category / Tax Benefit</label>
-            <select id="planCategory" required>
-              <option value="Employer NPS 80CCD(2)">Employer NPS 80CCD(2) (Tax Deductible)</option>
-              <option value="Equity / Index SIP">Equity / Index SIP (LTCG ₹1.25L Exempt)</option>
-              <option value="PPF (Tax-Free EEE)">PPF (Tax-Free EEE)</option>
-              <option value="Arbitrage / Gold ETF">Arbitrage / Gold ETF</option>
-              <option value="Debt / Liquid">Debt / Liquid Reserve</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="planRoi">Expected Annual ROI (%)</label>
-            <input type="number" step="0.1" id="planRoi" placeholder="e.g., 12.5" required />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="planMonthly">Monthly Contribution (₹)</label>
-            <input type="number" step="100" min="0" id="planMonthly" placeholder="e.g., 5000" required />
-          </div>
-          <div class="form-group">
-            <label for="planValue">Current Accumulated Value (₹)</label>
-            <input type="number" step="100" min="0" id="planValue" placeholder="e.g., 120000" required />
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" onclick="closePlanModal()">Cancel</button>
-          <button type="submit" class="btn-primary">Save Plan</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL 2: LOG RECEIPT / EXPENSE -->
-  <div class="modal-backdrop" id="expenseModal">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 class="modal-title">Log Financial Receipt</h3>
-        <button class="close-modal" onclick="closeExpenseModal()">&times;</button>
-      </div>
-      <form onsubmit="handleSaveExpense(event)">
-        <div class="form-group">
-          <label for="expMerchant">Description / Receipt Title</label>
-          <input type="text" id="expMerchant" placeholder="e.g., Family Health Insurance Premium" required />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="expSection">Category</label>
-            <select id="expSection">
-              <option value="Health & Insurance">Health & Insurance</option>
-              <option value="Rent / Housing">Rent / Housing</option>
-              <option value="Education / Upskilling">Education / Upskilling</option>
-              <option value="General Expense">General Expense</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="expAmount">Annual Amount (₹)</label>
-            <input type="number" step="100" min="1" id="expAmount" placeholder="e.g., 25000" required />
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" onclick="closeExpenseModal()">Cancel</button>
-          <button type="submit" class="btn-primary">Save Receipt</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL 3: EDIT PROFILE -->
-  <div class="modal-backdrop" id="profileModal">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 class="modal-title">User Tax Profile Management</h3>
-        <button class="close-modal" onclick="closeProfileModal()">&times;</button>
-      </div>
-      <form onsubmit="handleSaveProfile(event)">
-        <div class="form-group">
-          <label for="profGrossIncome">Annual Gross Income (₹)</label>
-          <input type="number" step="1000" min="0" id="profGrossIncome" required />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="profEmployment">Taxpayer Category</label>
-            <select id="profEmployment">
-              <option value="salaried">Salaried Individual (₹75k Std. Ded)</option>
-              <option value="self_employed">Self-Employed / Freelancer</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="profBasicSalary">Annual Basic Salary (₹ — for 14% NPS cap)</label>
-            <input type="number" step="1000" min="0" id="profBasicSalary" required />
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" onclick="closeProfileModal()">Cancel</button>
-          <button type="submit" class="btn-primary">Update Tax Profile</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- FLOATING AI CHATBOT -->
-  <div class="floating-chat-wrapper">
-    <div class="floating-chat-box" id="floating-chat-box">
-      <div class="floating-chat-header">
-        <div>
-          <strong>TaxWise AI Advisor</strong>
-          <div style="font-size:11px; opacity:0.85;">New Regime + Visual Charts</div>
-        </div>
-        <button class="close-modal" style="color:#fff;" onclick="toggleFloatingChat(false)">&times;</button>
-      </div>
-      <div class="floating-chat-messages" id="floating-chat-messages">
-        <div class="chat-msg bot">
-          <div class="chat-bubble">Hi! Ask me to compare investment options for a Pie Chart breakdown, or ask about your New Regime tax.</div>
-        </div>
-      </div>
-      <form class="floating-chat-form" onsubmit="handleChatSubmit(event, 'floating-chat-input', 'floating-chat-messages')">
-        <input type="text" id="floating-chat-input" placeholder="Compare investments or ask tax..." required />
-        <button type="submit" class="btn-primary btn-sm">Send</button>
-      </form>
-    </div>
-    <button class="floating-chat-toggle" onclick="toggleFloatingChat()" aria-label="Open AI Tax Advisor">&#128172;</button>
-  </div>
-
-  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
-</body>
-</html>
+          <div class="header-buttons" style="align-items:center;">
+            <div class="chart-mode-toggle">
+              <button type="button" class="chart-mode-btn active" id="dash-comp-pie-btn" onclick="switchDashboardComparisonMode('pie')">Pie Chart (Allocation %)</button>
+              <button type="button" class="chart-mode-btn" id="dash-comp-bar-btn" onclick="switchDashboardComparisonMode('bar')">Bar Chart (Return %)</button>
+            </div>
+            <button class="link-action" onclick="switchTab('advisor',
