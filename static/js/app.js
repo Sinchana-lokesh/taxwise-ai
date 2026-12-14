@@ -20,6 +20,9 @@ const STORAGE_KEY = `taxwise_state_${CURRENT_USER_EMAIL}`;
 
 window.TaxWiseState = JSON.parse(localStorage.getItem(STORAGE_KEY)) || structuredClone(DEFAULT_STATE);
 window.RecordsScope = 'all';
+window.DashboardComparisonMode = 'pie';
+
+const CHART_PALETTE = ['#154734', '#2E7D5B', '#34A873', '#7BC9A6', '#0F766E', '#65A30D'];
 
 const formatINR = (num) =>
   '₹' + Math.round(Number(num) || 0).toLocaleString('en-IN');
@@ -43,6 +46,104 @@ function showStatusToast(message) {
   }, 5000);
 }
 
+// =========================================================================
+// NATIVE SVG FALLBACK CHART RENDERERS (Guarantees visibility even offline)
+// =========================================================================
+function renderSvgBarChart(container, labels, values, colors, formatValFn) {
+  const maxVal = Math.max(...values, 1);
+  const w = 540;
+  const h = 220;
+  const padLeft = 58;
+  const padBottom = 34;
+  const padTop = 18;
+  const plotW = w - padLeft - 16;
+  const plotH = h - padTop - padBottom;
+  const barGap = plotW / labels.length;
+  const barW = Math.min(54, barGap * 0.56);
+
+  let gridSvg = '';
+  for (let i = 0; i <= 4; i++) {
+    const y = padTop + (plotH * i) / 4;
+    const tickVal = maxVal * (1 - i / 4);
+    gridSvg += `<line x1="${padLeft}" y1="${y}" x2="${w - 10}" y2="${y}" stroke="#E5ECE8" stroke-width="1"/>`;
+    gridSvg += `<text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#6B7280">${formatValFn(tickVal)}</text>`;
+  }
+
+  let barsSvg = '';
+  labels.forEach((lbl, idx) => {
+    const val = values[idx] || 0;
+    const bh = (val / maxVal) * plotH;
+    const x = padLeft + idx * barGap + (barGap - barW) / 2;
+    const y = padTop + plotH - bh;
+    const shortLbl = lbl.length > 15 ? lbl.slice(0, 14) + '…' : lbl;
+    barsSvg += `
+      <rect x="${x}" y="${y}" width="${barW}" height="${Math.max(2, bh)}" rx="6" fill="${colors[idx % colors.length]}">
+        <title>${lbl}: ${formatValFn(val)}</title>
+      </rect>
+      <text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" font-size="10" font-weight="600" fill="#111827">${formatValFn(val)}</text>
+      <text x="${x + barW / 2}" y="${h - 10}" text-anchor="middle" font-size="10" fill="#6B7280">${shortLbl}</text>
+    `;
+  });
+
+  container.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${gridSvg}${barsSvg}</svg>`;
+}
+
+function renderSvgPieChart(container, labels, values, colors, isDonut = false, showLegend = true) {
+  const total = values.reduce((a, b) => a + (Number(b) || 0), 0) || 1;
+  const cx = showLegend ? 105 : 95;
+  const cy = 95;
+  const r = 80;
+  const innerR = isDonut ? 56 : 0;
+  let startAngle = -Math.PI / 2;
+  let paths = '';
+
+  values.forEach((rawVal, idx) => {
+    const val = Number(rawVal) || 0;
+    if (val <= 0) return;
+    const slice = (val / total) * Math.PI * 2;
+    const endAngle = startAngle + slice;
+    const largeArc = slice > Math.PI ? 1 : 0;
+
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+
+    let d = '';
+    if (isDonut) {
+      const ix1 = cx + innerR * Math.cos(endAngle);
+      const iy1 = cy + innerR * Math.sin(endAngle);
+      const ix2 = cx + innerR * Math.cos(startAngle);
+      const iy2 = cy + innerR * Math.sin(startAngle);
+      d = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${innerR} ${innerR} 0 ${largeArc} 0 ${ix2} ${iy2} Z`;
+    } else {
+      d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+    }
+
+    const pct = Math.round((val / total) * 100);
+    paths += `<path d="${d}" fill="${colors[idx % colors.length]}" stroke="#FFFFFF" stroke-width="2"><title>${labels[idx]}: ${pct}%</title></path>`;
+    startAngle = endAngle;
+  });
+
+  let legendSvg = '';
+  if (showLegend) {
+    labels.forEach((lbl, idx) => {
+      const pct = Math.round(((Number(values[idx]) || 0) / total) * 100);
+      const ly = 26 + idx * 30;
+      legendSvg += `
+        <rect x="208" y="${ly - 9}" width="10" height="10" rx="2" fill="${colors[idx % colors.length]}"/>
+        <text x="224" y="${ly}" font-size="11" fill="#374151">${lbl} (${pct}%)</text>
+      `;
+    });
+  }
+
+  const vw = showLegend ? 410 : 190;
+  container.innerHTML = `<svg viewBox="0 0 ${vw} 190" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${paths}${legendSvg}</svg>`;
+}
+
+// =========================================================================
+// PERSISTENCE & DATABASE SYNC
+// =========================================================================
 async function saveState(eventType = 'Calculation Updated') {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(window.TaxWiseState));
   try {
@@ -70,9 +171,6 @@ async function loadStateFromBackend() {
   } catch (_) {}
 }
 
-// =========================================================================
-// DATABASE HISTORY & RECORDS LOADER
-// =========================================================================
 function setRecordsScope(scope) {
   window.RecordsScope = scope;
   document.getElementById('scope-all-btn').classList.toggle('active', scope === 'all');
@@ -93,8 +191,10 @@ async function loadRecordsTable() {
     const calcs = data.calculations || [];
     const logins = data.logins || [];
 
-    document.getElementById('db-calc-count').textContent = calcs.length;
-    document.getElementById('db-login-count').textContent = logins.length;
+    const calcCountEl = document.getElementById('db-calc-count');
+    const loginCountEl = document.getElementById('db-login-count');
+    if (calcCountEl) calcCountEl.textContent = calcs.length;
+    if (loginCountEl) loginCountEl.textContent = logins.length;
 
     if (calcs.length > 0) {
       document.getElementById('db-latest-tax').textContent = formatINR(calcs[0].tax_payable);
@@ -102,40 +202,44 @@ async function loadRecordsTable() {
     }
 
     const calcTbody = document.getElementById('db-calculations-tbody');
-    calcTbody.innerHTML = calcs.length
-      ? calcs.map(c => `
-          <tr>
-            <td>${c.id}</td>
-            <td style="white-space:nowrap;">${c.created_at}</td>
-            <td>
-              <div style="font-weight:600;">${c.user_name}</div>
-              <div style="font-size:11px;color:var(--muted);">${c.user_email}</div>
-            </td>
-            <td><span class="cat-pill">${c.event_type}</span></td>
-            <td><strong>${formatINR(c.gross_income)}</strong></td>
-            <td>${formatINR(c.total_deductions)}</td>
-            <td>${formatINR(c.net_taxable_income)}</td>
-            <td class="roi-positive">${formatINR(c.tax_payable)}</td>
-            <td>${formatINR(c.tax_saved)}</td>
-            <td><strong>${formatINR(c.total_corpus)}</strong></td>
-          </tr>
-        `).join('')
-      : `<tr><td colspan="10" style="text-align:center;color:var(--muted);">No calculation records found yet.</td></tr>`;
+    if (calcTbody) {
+      calcTbody.innerHTML = calcs.length
+        ? calcs.map(c => `
+            <tr>
+              <td>${c.id}</td>
+              <td style="white-space:nowrap;">${c.created_at}</td>
+              <td>
+                <div style="font-weight:600;">${c.user_name}</div>
+                <div style="font-size:11px;color:var(--muted);">${c.user_email}</div>
+              </td>
+              <td><span class="cat-pill">${c.event_type}</span></td>
+              <td><strong>${formatINR(c.gross_income)}</strong></td>
+              <td>${formatINR(c.total_deductions)}</td>
+              <td>${formatINR(c.net_taxable_income)}</td>
+              <td class="roi-positive">${formatINR(c.tax_payable)}</td>
+              <td>${formatINR(c.tax_saved)}</td>
+              <td><strong>${formatINR(c.total_corpus)}</strong></td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="10" style="text-align:center;color:var(--muted);">No calculation records found yet.</td></tr>`;
+    }
 
     const loginTbody = document.getElementById('db-logins-tbody');
-    loginTbody.innerHTML = logins.length
-      ? logins.map(l => `
-          <tr>
-            <td>${l.id}</td>
-            <td style="white-space:nowrap;">${l.logged_in_at}</td>
-            <td><strong>${l.user_name}</strong></td>
-            <td>${l.user_email}</td>
-            <td>${l.taxpayer_category === 'salaried' ? 'Salaried' : 'Self-Employed'}</td>
-            <td><span class="cat-pill">${l.action_type}</span></td>
-            <td>${l.ip_address || '—'}</td>
-          </tr>
-        `).join('')
-      : `<tr><td colspan="7" style="text-align:center;color:var(--muted);">No login records found yet.</td></tr>`;
+    if (loginTbody) {
+      loginTbody.innerHTML = logins.length
+        ? logins.map(l => `
+            <tr>
+              <td>${l.id}</td>
+              <td style="white-space:nowrap;">${l.logged_in_at}</td>
+              <td><strong>${l.user_name}</strong></td>
+              <td>${l.user_email}</td>
+              <td>${l.taxpayer_category === 'salaried' ? 'Salaried' : 'Self-Employed'}</td>
+              <td><span class="cat-pill">${l.action_type}</span></td>
+              <td>${l.ip_address || '—'}</td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="7" style="text-align:center;color:var(--muted);">No login records found yet.</td></tr>`;
+    }
   } catch (_) {}
 }
 
@@ -238,10 +342,55 @@ function getAggregatedProfile() {
   };
 }
 
+function getInvestmentComparisonData(profile) {
+  const npsGap = Math.max(0, profile.maxNpsCap - profile.annualEmployerNps);
+  const hasNpsRoom = npsGap > 0 || profile.eligibleNps > 0;
+
+  if (hasNpsRoom) {
+    return {
+      title: 'Recommended New-Regime Investment Allocation',
+      subtitle: `Tailored for Gross Income ${formatINR(profile.grossIncome)} (Post-Tax Efficiency & Growth)`,
+      defaultType: 'pie',
+      labels: ['Employer NPS 80CCD(2)', 'Nifty 50 Equity SIP', 'PPF (Tax-Free EEE)', 'Arbitrage Funds', 'Gold ETFs'],
+      pieValues: [30, 35, 15, 10, 10],
+      pieUnit: '%',
+      barValues: [11.2, 14.5, 7.1, 7.4, 9.5],
+      barLabel: 'Expected Annual Return (%)',
+      barUnit: '%',
+      rows: [
+        ['Employer NPS 80CCD(2)', '10%–12%', 'Up to 14% Basic Deductible', 'Retirement'],
+        ['Equity / Index SIP', '12%–15%', '₹1.25L/yr LTCG Tax-Free', 'Long-Term'],
+        ['PPF (EEE)', '7.10%', '100% Tax-Free Interest & Maturity', '15 Yrs'],
+        ['Arbitrage Fund', '7.0%–7.8%', '12.5% LTCG (>1 Yr)', 'High Liquidity'],
+        ['Gold ETF', '8.5%–10%', '12.5% LTCG (>12 Mo)', 'Medium-Term']
+      ]
+    };
+  }
+  return {
+    title: 'Recommended New-Regime Investment Allocation',
+    subtitle: `Tailored for Gross Income ${formatINR(profile.grossIncome)} (Post-Tax Efficiency & Growth)`,
+    defaultType: 'pie',
+    labels: ['Nifty 50 Equity SIP', 'PPF (Tax-Free EEE)', 'Arbitrage Funds', 'Gold ETFs', 'Liquid / Debt'],
+    pieValues: [45, 20, 15, 10, 10],
+    pieUnit: '%',
+    barValues: [14.5, 7.1, 7.4, 9.5, 6.8],
+    barLabel: 'Expected Annual Return (%)',
+    barUnit: '%',
+    rows: [
+      ['Equity / Index SIP', '12%–15%', '₹1.25L/yr LTCG Tax-Free', 'Long-Term'],
+      ['PPF (EEE)', '7.10%', '100% Tax-Free Interest & Maturity', '15 Yrs'],
+      ['Arbitrage Fund', '7.0%–7.8%', '12.5% LTCG (>1 Yr)', 'High Liquidity'],
+      ['Gold ETF', '8.5%–10%', '12.5% LTCG (>12 Mo)', 'Medium-Term'],
+      ['Liquid / Debt', '6.5%–7.0%', 'Emergency Liquidity Reserve', 'Short-Term']
+    ]
+  };
+}
+
 window.getTaxSummaryForBot = getAggregatedProfile;
 
 let incomeChartInstance = null;
 let allocationChartInstance = null;
+let dashboardComparisonChartInstance = null;
 
 function switchTab(tabId, btn) {
   document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
@@ -249,6 +398,7 @@ function switchTab(tabId, btn) {
   if (target) target.classList.add('active');
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   if (btn) btn.classList.add('active');
+  if (tabId === 'overview') renderDashboard();
   if (tabId === 'simulator') syncSimulatorWithActuals();
   if (tabId === 'records') loadRecordsTable();
 }
@@ -320,6 +470,7 @@ function renderDashboard() {
   `).join('');
 
   renderCharts(profile);
+  renderDashboardComparisonSection(profile);
 }
 
 function renderExplainableRecommendations(profile) {
@@ -358,50 +509,54 @@ function renderExplainableRecommendations(profile) {
 }
 
 function renderCharts(profile) {
-  if (typeof Chart === 'undefined') return;
   const { taxReport } = profile;
+  const hasChartJs = typeof Chart !== 'undefined';
 
-  const incomeCtx = document.getElementById('regimeChart').getContext('2d');
-  if (incomeChartInstance) incomeChartInstance.destroy();
-  incomeChartInstance = new Chart(incomeCtx, {
-    type: 'bar',
-    data: {
-      labels: ['Gross Income', 'New Regime Deductions', 'Net Taxable Income', 'Final Tax Payable'],
-      datasets: [
-        {
+  // 1. NEW REGIME BAR CHART
+  const incomeCanvas = document.getElementById('regimeChart');
+  const incomeFallback = document.getElementById('regimeChartFallback');
+  const barLabels = ['Gross Income', 'Deductions', 'Net Taxable', 'Tax Payable'];
+  const barValues = [taxReport.grossIncome, taxReport.totalDeductions, taxReport.netTaxable, taxReport.totalTax];
+  const barColors = ['#154734', '#34A873', '#2E7D5B', '#7BC9A6'];
+
+  if (hasChartJs && incomeCanvas) {
+    incomeCanvas.style.display = 'block';
+    if (incomeFallback) incomeFallback.style.display = 'none';
+    if (incomeChartInstance) incomeChartInstance.destroy();
+    incomeChartInstance = new Chart(incomeCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: barLabels,
+        datasets: [{
           label: 'New Tax Regime (₹)',
-          data: [
-            taxReport.grossIncome,
-            taxReport.totalDeductions,
-            taxReport.netTaxable,
-            taxReport.totalTax
-          ],
-          backgroundColor: ['#154734', '#34A873', '#2E7D5B', '#7BC9A6'],
+          data: barValues,
+          backgroundColor: barColors,
           borderRadius: 8
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: { label: (ctx) => ` ${ctx.label}: ${formatINR(ctx.parsed.y)}` }
-        }
+        }]
       },
-      scales: {
-        x: { grid: { display: false } },
-        y: {
-          grid: { color: '#EEF2F0' },
-          ticks: {
-            callback: (val) => '₹' + (val / 100000).toFixed(1) + 'L'
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${formatINR(ctx.parsed.y)}` } }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: {
+            grid: { color: '#EEF2F0' },
+            ticks: { callback: (val) => '₹' + (val / 100000).toFixed(1) + 'L' }
           }
         }
       }
-    }
-  });
+    });
+  } else if (incomeFallback) {
+    if (incomeCanvas) incomeCanvas.style.display = 'none';
+    incomeFallback.style.display = 'block';
+    renderSvgBarChart(incomeFallback, barLabels, barValues, barColors, (v) => '₹' + (v / 100000).toFixed(1) + 'L');
+  }
 
+  // 2. PORTFOLIO DONUT CHART
   const buckets = {
     'Employer NPS 80CCD(2)': 0,
     'Equity / Index SIP': 0,
@@ -428,24 +583,126 @@ function renderCharts(profile) {
     </div>
   `).join('');
 
-  const allocCtx = document.getElementById('allocationChart').getContext('2d');
-  if (allocationChartInstance) allocationChartInstance.destroy();
-  allocationChartInstance = new Chart(allocCtx, {
-    type: 'doughnut',
-    data: {
-      labels,
-      datasets: [{ data: values, backgroundColor: colors, borderWidth: 2, borderColor: '#FFFFFF' }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      cutout: '74%',
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${formatINR(ctx.parsed)}` } }
+  const allocCanvas = document.getElementById('allocationChart');
+  const allocFallback = document.getElementById('allocationChartFallback');
+
+  if (hasChartJs && allocCanvas) {
+    allocCanvas.style.display = 'block';
+    if (allocFallback) allocFallback.style.display = 'none';
+    if (allocationChartInstance) allocationChartInstance.destroy();
+    allocationChartInstance = new Chart(allocCanvas.getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [{ data: values, backgroundColor: colors, borderWidth: 2, borderColor: '#FFFFFF' }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '74%',
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${formatINR(ctx.parsed)}` } }
+        }
       }
+    });
+  } else if (allocFallback) {
+    if (allocCanvas) allocCanvas.style.display = 'none';
+    allocFallback.style.display = 'block';
+    renderSvgPieChart(allocFallback, labels, values, colors, true, false);
+  }
+}
+
+// 3. MAIN DASHBOARD INVESTMENT OPTIONS COMPARISON GRAPH (PIE / BAR)
+function switchDashboardComparisonMode(mode) {
+  window.DashboardComparisonMode = mode;
+  document.getElementById('dash-comp-pie-btn').classList.toggle('active', mode === 'pie');
+  document.getElementById('dash-comp-bar-btn').classList.toggle('active', mode === 'bar');
+  renderDashboardComparisonSection(getAggregatedProfile());
+}
+
+function renderDashboardComparisonSection(profile) {
+  const compData = getInvestmentComparisonData(profile);
+  const subEl = document.getElementById('dash-comp-subtitle');
+  if (subEl) subEl.textContent = compData.subtitle;
+
+  const tbody = document.getElementById('dashboard-comparison-tbody');
+  if (tbody) {
+    tbody.innerHTML = compData.rows.map((r, idx) => `
+      <tr>
+        <td>
+          <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${CHART_PALETTE[idx % CHART_PALETTE.length]};margin-right:7px;"></span>
+          <strong>${r[0]}</strong>
+        </td>
+        <td><strong>${compData.pieValues[idx]}%</strong></td>
+        <td class="roi-positive">${r[1]}</td>
+        <td>${r[2]}</td>
+        <td>${r[3]}</td>
+      </tr>
+    `).join('');
+  }
+
+  const canvas = document.getElementById('dashboardComparisonChart');
+  const fallback = document.getElementById('dashboardComparisonFallback');
+  const isBar = window.DashboardComparisonMode === 'bar';
+  const values = isBar ? compData.barValues : compData.pieValues;
+
+  if (typeof Chart !== 'undefined' && canvas) {
+    canvas.style.display = 'block';
+    if (fallback) fallback.style.display = 'none';
+    if (dashboardComparisonChartInstance) dashboardComparisonChartInstance.destroy();
+
+    dashboardComparisonChartInstance = new Chart(canvas.getContext('2d'), {
+      type: isBar ? 'bar' : 'pie',
+      data: {
+        labels: compData.labels,
+        datasets: [{
+          label: isBar ? 'Expected Annual Return (%)' : 'Recommended Allocation (%)',
+          data: values,
+          backgroundColor: CHART_PALETTE.slice(0, compData.labels.length),
+          borderColor: '#FFFFFF',
+          borderWidth: isBar ? 0 : 2,
+          borderRadius: isBar ? 7 : 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: !isBar,
+            position: 'right',
+            labels: { boxWidth: 12, font: { size: 11.5 } }
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const val = isBar ? ctx.parsed.y : ctx.parsed;
+                return ` ${ctx.label}: ${val}%`;
+              }
+            }
+          }
+        },
+        scales: isBar
+          ? {
+              x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+              y: {
+                grid: { color: '#EEF2F0' },
+                ticks: { callback: (v) => `${v}%`, font: { size: 11 } }
+              }
+            }
+          : {}
+      }
+    });
+  } else if (fallback) {
+    if (canvas) canvas.style.display = 'none';
+    fallback.style.display = 'block';
+    if (isBar) {
+      renderSvgBarChart(fallback, compData.labels, values, CHART_PALETTE, (v) => `${v}%`);
+    } else {
+      renderSvgPieChart(fallback, compData.labels, values, CHART_PALETTE, false, true);
     }
-  });
+  }
 }
 
 // =========================================================================
@@ -636,61 +893,67 @@ function toggleFloatingChat(forceOpen) {
   else box.classList.toggle('open');
 }
 
-function renderChartOnCanvas(canvas, chartData, mode) {
-  if (typeof Chart === 'undefined' || !canvas) return;
-  if (canvas._chartInstance) {
-    canvas._chartInstance.destroy();
-  }
-
-  const palette = ['#154734', '#2E7D5B', '#34A873', '#7BC9A6', '#A7F3D0', '#0F3526'];
+function renderChatChart(canvas, fallbackBox, chartData, mode) {
   const isBar = mode === 'bar' && Array.isArray(chartData.barValues);
   const values = isBar ? chartData.barValues : (chartData.pieValues || []);
   const unit = isBar ? (chartData.barUnit || '%') : (chartData.pieUnit || '%');
 
-  canvas._chartInstance = new Chart(canvas.getContext('2d'), {
-    type: isBar ? 'bar' : 'pie',
-    data: {
-      labels: chartData.labels || [],
-      datasets: [
-        {
+  if (typeof Chart !== 'undefined' && canvas) {
+    canvas.style.display = 'block';
+    if (fallbackBox) fallbackBox.style.display = 'none';
+    if (canvas._chartInstance) canvas._chartInstance.destroy();
+
+    canvas._chartInstance = new Chart(canvas.getContext('2d'), {
+      type: isBar ? 'bar' : 'pie',
+      data: {
+        labels: chartData.labels || [],
+        datasets: [{
           label: isBar ? (chartData.barLabel || 'Expected Return (%)') : 'Recommended Share (%)',
           data: values,
-          backgroundColor: palette.slice(0, (chartData.labels || []).length),
+          backgroundColor: CHART_PALETTE.slice(0, (chartData.labels || []).length),
           borderColor: '#FFFFFF',
           borderWidth: isBar ? 0 : 2,
           borderRadius: isBar ? 6 : 0
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          display: !isBar,
-          position: 'right',
-          labels: { boxWidth: 11, font: { size: 11 } }
-        },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => {
-              const val = isBar ? ctx.parsed.y : ctx.parsed;
-              return ` ${ctx.label}: ${val}${unit}`;
-            }
-          }
-        }
+        }]
       },
-      scales: isBar
-        ? {
-            x: { grid: { display: false }, ticks: { font: { size: 10.5 } } },
-            y: {
-              grid: { color: '#EEF2F0' },
-              ticks: { callback: (v) => `${v}${unit}`, font: { size: 10.5 } }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: !isBar,
+            position: 'right',
+            labels: { boxWidth: 11, font: { size: 11 } }
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const val = isBar ? ctx.parsed.y : ctx.parsed;
+                return ` ${ctx.label}: ${val}${unit}`;
+              }
             }
           }
-        : {}
+        },
+        scales: isBar
+          ? {
+              x: { grid: { display: false }, ticks: { font: { size: 10.5 } } },
+              y: {
+                grid: { color: '#EEF2F0' },
+                ticks: { callback: (v) => `${v}${unit}`, font: { size: 10.5 } }
+              }
+            }
+          : {}
+      }
+    });
+  } else if (fallbackBox) {
+    if (canvas) canvas.style.display = 'none';
+    fallbackBox.style.display = 'block';
+    if (isBar) {
+      renderSvgBarChart(fallbackBox, chartData.labels || [], values, CHART_PALETTE, (v) => `${v}${unit}`);
+    } else {
+      renderSvgPieChart(fallbackBox, chartData.labels || [], values, CHART_PALETTE, false, true);
     }
-  });
+  }
 }
 
 function buildChartCardElement(chartData) {
@@ -717,7 +980,10 @@ function buildChartCardElement(chartData) {
   const canvasWrap = document.createElement('div');
   canvasWrap.className = 'chat-chart-canvas-wrap';
   const canvas = document.createElement('canvas');
+  const fallbackBox = document.createElement('div');
+  fallbackBox.className = 'svg-fallback-box';
   canvasWrap.appendChild(canvas);
+  canvasWrap.appendChild(fallbackBox);
 
   if (Array.isArray(chartData.barValues) && chartData.barValues.length > 0) {
     const toggle = document.createElement('div');
@@ -736,12 +1002,12 @@ function buildChartCardElement(chartData) {
     pieBtn.onclick = () => {
       pieBtn.classList.add('active');
       barBtn.classList.remove('active');
-      renderChartOnCanvas(canvas, chartData, 'pie');
+      renderChatChart(canvas, fallbackBox, chartData, 'pie');
     };
     barBtn.onclick = () => {
       barBtn.classList.add('active');
       pieBtn.classList.remove('active');
-      renderChartOnCanvas(canvas, chartData, 'bar');
+      renderChatChart(canvas, fallbackBox, chartData, 'bar');
     };
 
     toggle.appendChild(pieBtn);
@@ -774,7 +1040,7 @@ function buildChartCardElement(chartData) {
     card.appendChild(tableWrap);
   }
 
-  requestAnimationFrame(() => renderChartOnCanvas(canvas, chartData, chartData.defaultType || 'pie'));
+  requestAnimationFrame(() => renderChatChart(canvas, fallbackBox, chartData, chartData.defaultType || 'pie'));
   return card;
 }
 
@@ -786,7 +1052,7 @@ function appendChatMessage(containerId, text, sender, chartData = null) {
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble';
   if (chartData) {
-    bubble.style.maxWidth = '92%';
+    bubble.style.maxWidth = '94%';
     bubble.style.width = '100%';
   }
   bubble.textContent = text;
@@ -815,24 +1081,7 @@ function getFallbackComparisonResponse(profile) {
       `• Nifty 50 Equity SIP (35%): High long-term compounding (~14.5% CAGR) with ₹1.25 Lakh/yr LTCG exemption.\n` +
       `• PPF (15%): Guaranteed 7.1% tax-free returns (EEE).\n` +
       `• Arbitrage Funds (10%) & Gold ETFs (10%): Tax-efficient liquidity and inflation protection.`,
-    chart: {
-      title: 'Recommended New-Regime Investment Allocation',
-      subtitle: `Tailored for Gross Income ${formatINR(profile.grossIncome)}`,
-      defaultType: 'pie',
-      labels: ['Employer NPS 80CCD(2)', 'Nifty 50 Equity SIP', 'PPF (Tax-Free EEE)', 'Arbitrage Funds', 'Gold ETFs'],
-      pieValues: [30, 35, 15, 10, 10],
-      pieUnit: '%',
-      barValues: [11.2, 14.5, 7.1, 7.4, 9.5],
-      barLabel: 'Expected Annual Return (%)',
-      barUnit: '%',
-      rows: [
-        ['Employer NPS 80CCD(2)', '10%–12%', 'Up to 14% Basic Deductible', 'Retirement'],
-        ['Equity / Index SIP', '12%–15%', '₹1.25L/yr LTCG Tax-Free', 'Long-Term'],
-        ['PPF (EEE)', '7.10%', '100% Tax-Free Interest & Maturity', '15 Yrs'],
-        ['Arbitrage Fund', '7.0%–7.8%', '12.5% LTCG (>1 Yr)', 'High Liquidity'],
-        ['Gold ETF', '8.5%–10%', '12.5% LTCG (>12 Mo)', 'Medium-Term']
-      ]
-    }
+    chart: getInvestmentComparisonData(profile)
   };
 }
 
