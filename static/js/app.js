@@ -66,7 +66,7 @@ async function loadStateFromBackend() {
 }
 
 // =========================================================================
-// NEW TAX REGIME ENGINE (Rule-Based Slab, Std. Deduction, 80CCD(2) & 87A)
+// NEW TAX REGIME ENGINE
 // =========================================================================
 function computeSlabTaxOnly(taxableAmount) {
   let tax = 0;
@@ -95,7 +95,6 @@ function calculateNewRegimeTax({ grossIncome, employmentType, employerNps }) {
 
   const baseTax = slab1 + slab2 + slab3 + slab4 + slab5 + slab6;
 
-  // Section 87A Rebate up to ₹60,000 when Net Taxable Income <= ₹12,00,000 + Marginal Relief
   let rebate = 0;
   if (netTaxable <= 1200000) {
     rebate = Math.min(baseTax, 60000);
@@ -107,7 +106,6 @@ function calculateNewRegimeTax({ grossIncome, employmentType, employerNps }) {
   const cess = Math.round(taxAfterRebate * 0.04);
   const totalTax = Math.round(taxAfterRebate + cess);
 
-  // Unadjusted gross tax (without Std. Deduction, Employer NPS, or Rebate) to measure tax saved
   const unadjustedTax = Math.round(computeSlabTaxOnly(grossIncome) * 1.04);
   const taxSaved = Math.max(0, unadjustedTax - totalTax);
 
@@ -288,7 +286,6 @@ function renderCharts(profile) {
   if (typeof Chart === 'undefined') return;
   const { taxReport } = profile;
 
-  // 1. New Regime Income & Tax Breakdown Bar Chart
   const incomeCtx = document.getElementById('regimeChart').getContext('2d');
   if (incomeChartInstance) incomeChartInstance.destroy();
   incomeChartInstance = new Chart(incomeCtx, {
@@ -330,7 +327,6 @@ function renderCharts(profile) {
     }
   });
 
-  // 2. Portfolio Donut Chart
   const buckets = {
     'Employer NPS 80CCD(2)': 0,
     'Equity / Index SIP': 0,
@@ -403,7 +399,6 @@ function runSimulator() {
     employerNps: nps
   });
 
-  // 5-year wealth projection at 12% assumed annualized return
   const r = 0.12 / 12;
   const n = 60;
   const projected5YrSip = monthlySip > 0 ? monthlySip * ((Math.pow(1 + r, n) - 1) / r) : 0;
@@ -558,7 +553,7 @@ function handleSaveProfile(e) {
 }
 
 // =========================================================================
-// AI TAX & WEALTH ADVISOR CHATBOT
+// AI TAX & WEALTH ADVISOR CHATBOT WITH EMBEDDED PIE / BAR CHARTS
 // =========================================================================
 function toggleFloatingChat(forceOpen) {
   const box = document.getElementById('floating-chat-box');
@@ -566,13 +561,165 @@ function toggleFloatingChat(forceOpen) {
   else box.classList.toggle('open');
 }
 
-function appendChatMessage(containerId, text, sender) {
+function renderChartOnCanvas(canvas, chartData, mode) {
+  if (typeof Chart === 'undefined' || !canvas) return;
+  if (canvas._chartInstance) {
+    canvas._chartInstance.destroy();
+  }
+
+  const palette = ['#154734', '#2E7D5B', '#34A873', '#7BC9A6', '#A7F3D0', '#0F3526'];
+  const isBar = mode === 'bar' && Array.isArray(chartData.barValues);
+  const values = isBar ? chartData.barValues : (chartData.pieValues || []);
+  const unit = isBar ? (chartData.barUnit || '%') : (chartData.pieUnit || '%');
+
+  canvas._chartInstance = new Chart(canvas.getContext('2d'), {
+    type: isBar ? 'bar' : 'pie',
+    data: {
+      labels: chartData.labels || [],
+      datasets: [
+        {
+          label: isBar ? (chartData.barLabel || 'Expected Return (%)') : 'Recommended Share (%)',
+          data: values,
+          backgroundColor: palette.slice(0, (chartData.labels || []).length),
+          borderColor: '#FFFFFF',
+          borderWidth: isBar ? 0 : 2,
+          borderRadius: isBar ? 6 : 0
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: !isBar,
+          position: 'right',
+          labels: { boxWidth: 11, font: { size: 11 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const val = isBar ? ctx.parsed.y : ctx.parsed;
+              return ` ${ctx.label}: ${val}${unit}`;
+            }
+          }
+        }
+      },
+      scales: isBar
+        ? {
+            x: { grid: { display: false }, ticks: { font: { size: 10.5 } } },
+            y: {
+              grid: { color: '#EEF2F0' },
+              ticks: { callback: (v) => `${v}${unit}`, font: { size: 10.5 } }
+            }
+          }
+        : {}
+    }
+  });
+}
+
+function buildChartCardElement(chartData) {
+  const card = document.createElement('div');
+  card.className = 'chat-chart-card';
+
+  const header = document.createElement('div');
+  header.className = 'chat-chart-header';
+
+  const titleWrap = document.createElement('div');
+  const titleEl = document.createElement('div');
+  titleEl.className = 'chat-chart-title';
+  titleEl.textContent = chartData.title || 'Investment Comparison';
+  titleWrap.appendChild(titleEl);
+
+  if (chartData.subtitle) {
+    const subEl = document.createElement('div');
+    subEl.className = 'chat-chart-sub';
+    subEl.textContent = chartData.subtitle;
+    titleWrap.appendChild(subEl);
+  }
+  header.appendChild(titleWrap);
+
+  const canvasWrap = document.createElement('div');
+  canvasWrap.className = 'chat-chart-canvas-wrap';
+  const canvas = document.createElement('canvas');
+  canvasWrap.appendChild(canvas);
+
+  if (Array.isArray(chartData.barValues) && chartData.barValues.length > 0) {
+    const toggle = document.createElement('div');
+    toggle.className = 'chart-mode-toggle';
+
+    const pieBtn = document.createElement('button');
+    pieBtn.type = 'button';
+    pieBtn.className = 'chart-mode-btn active';
+    pieBtn.textContent = 'Pie Chart';
+
+    const barBtn = document.createElement('button');
+    barBtn.type = 'button';
+    barBtn.className = 'chart-mode-btn';
+    barBtn.textContent = 'Bar Chart';
+
+    pieBtn.onclick = () => {
+      pieBtn.classList.add('active');
+      barBtn.classList.remove('active');
+      renderChartOnCanvas(canvas, chartData, 'pie');
+    };
+    barBtn.onclick = () => {
+      barBtn.classList.add('active');
+      pieBtn.classList.remove('active');
+      renderChartOnCanvas(canvas, chartData, 'bar');
+    };
+
+    toggle.appendChild(pieBtn);
+    toggle.appendChild(barBtn);
+    header.appendChild(toggle);
+  }
+
+  card.appendChild(header);
+  card.appendChild(canvasWrap);
+
+  if (Array.isArray(chartData.rows) && chartData.rows.length > 0) {
+    const tableWrap = document.createElement('div');
+    tableWrap.className = 'table-responsive';
+    const rowsHtml = chartData.rows
+      .map(r => `<tr>${r.map(cell => `<td>${cell}</td>`).join('')}</tr>`)
+      .join('');
+    tableWrap.innerHTML = `
+      <table class="chat-mini-table">
+        <thead>
+          <tr>
+            <th>Option</th>
+            <th>Est. Return</th>
+            <th>New Regime Tax Rule</th>
+            <th>Horizon</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+    card.appendChild(tableWrap);
+  }
+
+  requestAnimationFrame(() => renderChartOnCanvas(canvas, chartData, chartData.defaultType || 'pie'));
+  return card;
+}
+
+function appendChatMessage(containerId, text, sender, chartData = null) {
   const container = document.getElementById(containerId);
   const wrapper = document.createElement('div');
   wrapper.className = `chat-msg ${sender}`;
+
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble';
+  if (chartData) {
+    bubble.style.maxWidth = '92%';
+    bubble.style.width = '100%';
+  }
   bubble.textContent = text;
+
+  if (chartData && Array.isArray(chartData.labels) && chartData.labels.length > 0) {
+    bubble.appendChild(buildChartCardElement(chartData));
+  }
+
   wrapper.appendChild(bubble);
   container.appendChild(wrapper);
   container.scrollTop = container.scrollHeight;
@@ -582,6 +729,36 @@ function sendQuickPrompt(promptText) {
   const input = document.getElementById('advisor-input');
   input.value = promptText;
   handleChatSubmit(new Event('submit'), 'advisor-input', 'advisor-messages');
+}
+
+function getFallbackComparisonResponse(profile) {
+  const npsGap = Math.max(0, profile.maxNpsCap - profile.annualEmployerNps);
+  return {
+    reply:
+      `Here is a visual comparison of the top New-Regime-friendly investment options for your ${formatINR(profile.grossIncome)} income:\n\n` +
+      `• Employer NPS Sec 80CCD(2) (30%): Deductible up to 14% of Basic Salary (${formatINR(npsGap)} remaining headroom).\n` +
+      `• Nifty 50 Equity SIP (35%): High long-term compounding (~14.5% CAGR) with ₹1.25 Lakh/yr LTCG exemption.\n` +
+      `• PPF (15%): Guaranteed 7.1% tax-free returns (EEE).\n` +
+      `• Arbitrage Funds (10%) & Gold ETFs (10%): Tax-efficient liquidity and inflation protection.`,
+    chart: {
+      title: 'Recommended New-Regime Investment Allocation',
+      subtitle: `Tailored for Gross Income ${formatINR(profile.grossIncome)}`,
+      defaultType: 'pie',
+      labels: ['Employer NPS 80CCD(2)', 'Nifty 50 Equity SIP', 'PPF (Tax-Free EEE)', 'Arbitrage Funds', 'Gold ETFs'],
+      pieValues: [30, 35, 15, 10, 10],
+      pieUnit: '%',
+      barValues: [11.2, 14.5, 7.1, 7.4, 9.5],
+      barLabel: 'Expected Annual Return (%)',
+      barUnit: '%',
+      rows: [
+        ['Employer NPS 80CCD(2)', '10%–12%', 'Up to 14% Basic Deductible', 'Retirement'],
+        ['Equity / Index SIP', '12%–15%', '₹1.25L/yr LTCG Tax-Free', 'Long-Term'],
+        ['PPF (EEE)', '7.10%', '100% Tax-Free Interest & Maturity', '15 Yrs'],
+        ['Arbitrage Fund', '7.0%–7.8%', '12.5% LTCG (>1 Yr)', 'High Liquidity'],
+        ['Gold ETF', '8.5%–10%', '12.5% LTCG (>12 Mo)', 'Medium-Term']
+      ]
+    }
+  };
 }
 
 async function handleChatSubmit(e, inputId, containerId) {
@@ -604,11 +781,18 @@ async function handleChatSubmit(e, inputId, containerId) {
     if (response.ok) {
       const data = await response.json();
       if (data.reply) {
-        appendChatMessage(containerId, data.reply, 'bot');
+        appendChatMessage(containerId, data.reply, 'bot', data.chart || null);
         return;
       }
     }
   } catch (_) {}
+
+  const lower = message.toLowerCase();
+  if (/compar|invest|option|nps|ppf|sip|gold|fd|arbitrage|allocat|portfol|where|suggest|chart|graph|pie/.test(lower)) {
+    const fallback = getFallbackComparisonResponse(profile);
+    appendChatMessage(containerId, fallback.reply, 'bot', fallback.chart);
+    return;
+  }
 
   const r = profile.taxReport;
   const npsGap = Math.max(0, profile.maxNpsCap - profile.annualEmployerNps);
