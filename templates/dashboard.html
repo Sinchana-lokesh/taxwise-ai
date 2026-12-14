@@ -64,7 +64,7 @@
       color: var(--muted);
       font-size: 13.5px;
       font-weight: 600;
-      padding: 8px 15px;
+      padding: 8px 14px;
       border-radius: 999px;
       cursor: pointer;
     }
@@ -138,6 +138,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      text-decoration: none;
     }
     .btn-primary:hover { background: var(--brand-hover); }
     .btn-secondary {
@@ -150,6 +151,9 @@
       font-weight: 600;
       cursor: pointer;
       text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .btn-secondary:hover { background: var(--bg-page); }
     .btn-sm { padding: 6px 12px; font-size: 12.5px; }
@@ -278,20 +282,23 @@
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
-      color: #9CA3AF;
-      padding: 10px;
+      color: #6B7280;
+      background: #F8FAF9;
+      padding: 10px 11px;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
-    td { padding: 12px 10px; font-size: 13.5px; border-bottom: 1px solid var(--border); }
+    td { padding: 11px; font-size: 13px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #FAFDFB; }
     .plan-name-cell { font-weight: 600; }
     .cat-pill {
       display: inline-block;
       padding: 3px 9px;
       border-radius: 999px;
       background: #F1F5F3;
-      font-size: 12px;
-      font-weight: 500;
+      font-size: 11.5px;
+      font-weight: 600;
     }
     .roi-positive { color: var(--green-text); font-weight: 600; }
     .action-icon-btn {
@@ -516,7 +523,7 @@
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .main-grid, .recommendations-grid { grid-template-columns: 1fr; }
     }
-    @media (max-width: 640px) {
+    @media (max-width: 720px) {
       .nav-tabs { display: none; }
       .kpi-grid { grid-template-columns: 1fr; }
     }
@@ -535,6 +542,7 @@
       <button class="nav-tab" data-tab="simulator" onclick="switchTab('simulator', this)">Tax Simulator</button>
       <button class="nav-tab" data-tab="plans" onclick="switchTab('plans', this)">Investment & Tax Plans</button>
       <button class="nav-tab" data-tab="advisor" onclick="switchTab('advisor', this)">AI Tax Advisor</button>
+      <button class="nav-tab" data-tab="records" onclick="switchTab('records', this)">Records & Logs</button>
     </nav>
 
     <div class="nav-actions">
@@ -551,7 +559,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Tax Planning & Portfolio Dashboard</h1>
-        <p class="page-subtitle">New Tax Regime computation, personalized wealth allocation, and what-if tax simulation.</p>
+        <p class="page-subtitle">New Tax Regime computation, personalized wealth allocation, and SQLite audit history.</p>
       </div>
       <div class="header-buttons">
         <button class="btn-secondary" onclick="openProfileModal()">Edit Income & Profile</button>
@@ -619,7 +627,7 @@
               <h2 class="card-title">New Regime Income & Tax Breakdown</h2>
               <p class="card-subtitle">Automated calculation of Gross Income, Eligible Deductions, Net Taxable Income, and Tax Payable</p>
             </div>
-            <button class="link-action" onclick="switchTab('simulator', document.querySelector('[data-tab=simulator]'))">Open What-If Simulator &rarr;</button>
+            <button class="link-action" onclick="switchTab('records', document.querySelector('[data-tab=records]'))">View Saved DB Logs &rarr;</button>
           </div>
           <div class="chart-wrapper"><canvas id="regimeChart"></canvas></div>
           <div class="regime-summary-strip" id="regime-summary-strip"></div>
@@ -701,7 +709,10 @@
               <h2 class="card-title">Interactive New Regime Tax-Impact Simulator</h2>
               <p class="card-subtitle">Adjust gross income, Employer NPS (Sec 80CCD(2)), and monthly SIPs to observe real-time New Regime tax & corpus impact.</p>
             </div>
-            <button class="btn-secondary btn-sm" onclick="syncSimulatorWithActuals()">Reset to My Actuals</button>
+            <div class="header-buttons">
+              <button class="btn-secondary btn-sm" onclick="syncSimulatorWithActuals()">Reset to My Actuals</button>
+              <button class="btn-primary btn-sm" onclick="saveSimulatorSnapshotToDb()">Save Snapshot to DB</button>
+            </div>
           </div>
           <div class="sim-controls">
             <div class="sim-slider-group">
@@ -796,6 +807,101 @@
           <input type="text" id="advisor-input" placeholder="Ask: Compare investment options, or explain New Regime tax..." required />
           <button type="submit" class="btn-primary">Send</button>
         </form>
+      </div>
+    </section>
+
+    <!-- TAB 5: DATABASE RECORDS & LOGIN LOGS -->
+    <section id="tab-records" class="view-section">
+      <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+        <div class="card">
+          <div class="kpi-top">
+            <span class="kpi-label">Saved Tax Calculations</span>
+            <div class="kpi-icon">#</div>
+          </div>
+          <div class="kpi-value" id="db-total-calcs">0</div>
+          <div class="kpi-meta"><span class="trend-badge">SQLite Table</span><span>tax_calculations</span></div>
+        </div>
+        <div class="card">
+          <div class="kpi-top">
+            <span class="kpi-label">Total Login Events</span>
+            <div class="kpi-icon">&#128274;</div>
+          </div>
+          <div class="kpi-value" id="db-total-logins">0</div>
+          <div class="kpi-meta"><span class="trend-badge">SQLite Table</span><span>login_logs</span></div>
+        </div>
+        <div class="card">
+          <div class="kpi-top">
+            <span class="kpi-label">Latest Recorded Tax</span>
+            <div class="kpi-icon">&#8377;</div>
+          </div>
+          <div class="kpi-value" id="db-latest-tax">₹0</div>
+          <div class="kpi-meta"><span class="trend-badge" id="db-latest-event">Live Sync</span><span>New Regime</span></div>
+        </div>
+      </div>
+
+      <!-- Table 1: Tax Calculation History -->
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Tax Calculation History Table (All Profiles & Updates)</h2>
+            <p class="card-subtitle">Every profile update, investment plan change, and simulator snapshot stored in SQLite.</p>
+          </div>
+          <div class="header-buttons">
+            <button class="btn-secondary btn-sm" onclick="fetchDatabaseRecords()">Refresh Tables</button>
+            <a href="/api/records/export.csv" class="btn-primary btn-sm">Download CSV</a>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Date & Time (IST)</th>
+                <th>User</th>
+                <th>Category</th>
+                <th>Gross Income</th>
+                <th>Std. Ded + NPS</th>
+                <th>Net Taxable</th>
+                <th>Rebate + Cess</th>
+                <th>Final Tax</th>
+                <th>Tax Saved</th>
+                <th>Corpus</th>
+                <th>Trigger Event</th>
+              </tr>
+            </thead>
+            <tbody id="db-calculations-tbody">
+              <tr><td colspan="12" style="text-align:center;color:var(--muted);">Loading database records...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Table 2: User Login Logs -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">User Login & Account Activity Table</h2>
+            <p class="card-subtitle">Audit log of every Sign In and Create Account event with user details and timestamp.</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Login Date & Time (IST)</th>
+                <th>User Name</th>
+                <th>Email Address</th>
+                <th>Taxpayer Category</th>
+                <th>Action</th>
+                <th>IP Address</th>
+              </tr>
+            </thead>
+            <tbody id="db-logins-tbody">
+              <tr><td colspan="7" style="text-align:center;color:var(--muted);">Loading login logs...</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   </main>
