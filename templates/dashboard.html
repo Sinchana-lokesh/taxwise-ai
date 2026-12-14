@@ -526,7 +526,7 @@
     }
   </style>
 </head>
-<body data-user-email="{{ user_email if user_email else 'default' }}">
+<body data-user-email="{{ user_email if user_email else 'default' }}" data-is-admin="{{ 'true' if is_admin else 'false' }}">
 
   <header class="navbar">
     <a href="#" class="brand" onclick="switchTab('overview', document.querySelector('[data-tab=overview]')); return false;">
@@ -546,7 +546,7 @@
       <button type="button" class="icon-btn" title="AI Tax Insights" onclick="toggleFloatingChat(true)">&#128276;<span class="notif-dot"></span></button>
       <div class="profile-pill">
         <div class="avatar">{{ (user_name[:2] if user_name else 'TW')|upper }}</div>
-        <span>{{ user_name if user_name else 'Taxpayer Profile' }}</span>
+        <span>{{ user_name if user_name else 'Taxpayer Profile' }}{% if is_admin %} (Admin){% endif %}</span>
       </div>
       <a href="{{ url_for('logout') }}" class="btn-secondary btn-sm">Logout</a>
     </div>
@@ -845,7 +845,7 @@
       </div>
     </section>
 
-    <!-- TAB 5: DATABASE HISTORY & RECORDS -->
+    <!-- TAB 5: DATABASE HISTORY & RECORDS (ROLE-ISOLATED) -->
     <section id="tab-records" class="view-section">
       <div class="kpi-grid">
         <div class="card">
@@ -854,7 +854,7 @@
             <div class="kpi-icon">&#128202;</div>
           </div>
           <div class="kpi-value" id="db-calc-count">0</div>
-          <div class="kpi-meta"><span class="trend-badge">SQLite DB</span><span>auto-logged snapshots</span></div>
+          <div class="kpi-meta"><span class="trend-badge">SQLite DB</span><span>{{ 'all users / filtered' if is_admin else 'your personal records' }}</span></div>
         </div>
 
         <div class="card">
@@ -863,7 +863,7 @@
             <div class="kpi-icon">&#128274;</div>
           </div>
           <div class="kpi-value" id="db-login-count">0</div>
-          <div class="kpi-meta"><span class="trend-badge">Audit Trail</span><span>sign-ins & registrations</span></div>
+          <div class="kpi-meta"><span class="trend-badge">Audit Trail</span><span>{{ 'all sign-ins' if is_admin else 'your sign-ins' }}</span></div>
         </div>
 
         <div class="card">
@@ -889,13 +889,23 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Tax Calculation History Table</h2>
-            <p class="card-subtitle">Every profile update, investment change, and manual snapshot recorded with full income & deduction breakdown.</p>
+            <p class="card-subtitle">
+              {% if is_admin %}
+                Admin View: Switch between all users' calculations or your own personal records.
+              {% else %}
+                Private View: Showing only your personal tax calculation history.
+              {% endif %}
+            </p>
           </div>
           <div class="header-buttons">
+            {% if is_admin %}
             <button type="button" class="chip-btn active" id="scope-all-btn" onclick="setRecordsScope('all')">All Users</button>
             <button type="button" class="chip-btn" id="scope-mine-btn" onclick="setRecordsScope('mine')">My Records Only</button>
+            {% else %}
+            <span class="cat-pill" style="align-self:center;">My Personal Records</span>
+            {% endif %}
             <button type="button" class="btn-secondary btn-sm" onclick="saveManualSnapshot()">+ Save Snapshot Now</button>
-            <a href="/api/export/calculations.csv" class="btn-primary btn-sm" style="text-decoration:none;">Export CSV</a>
+            <a id="export-csv-link" href="/api/export/calculations.csv" class="btn-primary btn-sm" style="text-decoration:none;">Export CSV</a>
           </div>
         </div>
         <div class="table-responsive">
@@ -925,7 +935,13 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Login & Registration Activity Table</h2>
-            <p class="card-subtitle">Complete log of user sign-ins, account creations, categories, and timestamps.</p>
+            <p class="card-subtitle">
+              {% if is_admin %}
+                Complete log of user sign-ins, account creations, categories, and timestamps.
+              {% else %}
+                Your personal sign-in and account registration log.
+              {% endif %}
+            </p>
           </div>
           <button type="button" class="btn-secondary btn-sm" onclick="loadRecordsTable()">Refresh Tables</button>
         </div>
@@ -1109,6 +1125,7 @@
 
     const cloneObj = (obj) => JSON.parse(JSON.stringify(obj));
     const CURRENT_USER_EMAIL = document.body.dataset.userEmail || 'default';
+    const IS_ADMIN = document.body.dataset.isAdmin === 'true';
     const STORAGE_KEY = 'taxwise_state_' + CURRENT_USER_EMAIL;
 
     function loadInitialState() {
@@ -1126,7 +1143,7 @@
     }
 
     window.TaxWiseState = loadInitialState();
-    window.RecordsScope = 'all';
+    window.RecordsScope = IS_ADMIN ? 'all' : 'mine';
     window.DashboardComparisonMode = 'pie';
 
     const CHART_PALETTE = ['#154734', '#2E7D5B', '#34A873', '#7BC9A6', '#0F766E', '#65A30D'];
@@ -1254,9 +1271,16 @@
     }
 
     function setRecordsScope(scope) {
-      window.RecordsScope = scope;
-      document.getElementById('scope-all-btn').classList.toggle('active', scope === 'all');
-      document.getElementById('scope-mine-btn').classList.toggle('active', scope === 'mine');
+      window.RecordsScope = IS_ADMIN ? scope : 'mine';
+      const allBtn = document.getElementById('scope-all-btn');
+      const mineBtn = document.getElementById('scope-mine-btn');
+      if (allBtn) allBtn.classList.toggle('active', window.RecordsScope === 'all');
+      if (mineBtn) mineBtn.classList.toggle('active', window.RecordsScope === 'mine');
+
+      const exportLink = document.getElementById('export-csv-link');
+      if (exportLink) {
+        exportLink.href = '/api/export/calculations.csv?scope=' + encodeURIComponent(window.RecordsScope);
+      }
       loadRecordsTable();
     }
 
@@ -1267,7 +1291,13 @@
 
     async function loadRecordsTable() {
       try {
-        const res = await fetch('/api/records?scope=' + encodeURIComponent(window.RecordsScope));
+        const effectiveScope = IS_ADMIN ? window.RecordsScope : 'mine';
+        const exportLink = document.getElementById('export-csv-link');
+        if (exportLink) {
+          exportLink.href = '/api/export/calculations.csv?scope=' + encodeURIComponent(effectiveScope);
+        }
+
+        const res = await fetch('/api/records?scope=' + encodeURIComponent(effectiveScope));
         if (!res.ok) return;
         const data = await res.json();
         const calcs = data.calculations || [];
@@ -1281,6 +1311,9 @@
         if (calcs.length > 0) {
           document.getElementById('db-latest-tax').textContent = formatINR(calcs[0].tax_payable);
           document.getElementById('db-latest-corpus').textContent = formatINR(calcs[0].total_corpus);
+        } else {
+          document.getElementById('db-latest-tax').textContent = '₹0';
+          document.getElementById('db-latest-corpus').textContent = '₹0';
         }
 
         const calcTbody = document.getElementById('db-calculations-tbody');
@@ -1957,7 +1990,7 @@
       renderDashboard();
       syncSimulatorWithActuals();
       loadStateFromBackend();
-      loadRecordsTable();
+      setRecordsScope(IS_ADMIN ? 'all' : 'mine');
     });
   </script>
 </body>
