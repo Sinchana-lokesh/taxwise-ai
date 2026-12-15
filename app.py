@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import csv
 import io
 import json
@@ -16,16 +17,28 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    psycopg = None
+    dict_row = None
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "taxwise-ai-secret-key-2026")
 
-# Replace "raam@example.com" with your exact admin email (comma-separated if multiple)
+# Admin email(s) from Render Environment Variables
 ADMIN_EMAILS = {
     e.strip().lower()
     for e in os.environ.get("ADMIN_EMAILS", "raam@example.com").split(",")
     if e.strip()
 }
 
+DATABASE_URL = (os.environ.get("DATABASE_URL") or "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+USE_POSTGRES = bool(DATABASE_URL and psycopg is not None)
 DB_PATH = os.environ.get("DB_PATH", "taxwise.db")
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -34,56 +47,82 @@ def now_ist():
     return datetime.now(IST).strftime("%d %b %Y, %I:%M %p")
 
 
+@contextmanager
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    if USE_POSTGRES:
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    else:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def db_execute(conn, sql, params=()):
+    if USE_POSTGRES:
+        sql = sql.replace("?", "%s")
+        cur = conn.cursor()
+        cur.execute(sql, params)
+        return cur
+    return conn.execute(sql, params)
 
 
 def init_db():
-    with get_db() as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                taxpayer_category TEXT DEFAULT 'salaried',
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS user_states (
-                user_email TEXT PRIMARY KEY,
-                state_json TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS calculations (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                created_at TEXT NOT NULL,
-                user_name TEXT NOT NULL,
-                user_email TEXT NOT NULL,
-                event_type TEXT NOT NULL,
-                gross_income REAL NOT NULL,
-                total_deductions REAL NOT NULL,
-                net_taxable_income REAL NOT NULL,
-                tax_payable REAL NOT NULL,
-                tax_saved REAL NOT NULL,
-                total_corpus REAL NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS logins (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                logged_in_at TEXT NOT NULL,
-                user_name TEXT NOT NULL,
-                user_email TEXT NOT NULL,
-                taxpayer_category TEXT NOT NULL,
-                action_type TEXT NOT NULL,
-                ip_address TEXT
-            );
-            """
+    pk_col = "SERIAL PRIMARY KEY" if USE_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    statements = [
+        f"""
+        CREATE TABLE IF NOT EXISTS users (
+            id {pk_col},
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            taxpayer_category TEXT DEFAULT 'salaried',
+            created_at TEXT NOT NULL
         )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS user_states (
+            user_email TEXT PRIMARY KEY,
+            state_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS calculations (
+            id {pk_col},
+            created_at TEXT NOT NULL,
+            user_name TEXT NOT NULL,
+            user_email TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            gross_income DOUBLE PRECISION NOT NULL,
+            total_deductions DOUBLE PRECISION NOT NULL,
+            net_taxable_income DOUBLE PRECISION NOT NULL,
+            tax_payable DOUBLE PRECISION NOT NULL,
+            tax_saved DOUBLE PRECISION NOT NULL,
+            total_corpus DOUBLE PRECISION NOT NULL
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS logins (
+            id {pk_col},
+            logged_in_at TEXT NOT NULL,
+            user_name TEXT NOT NULL,
+            user_email TEXT NOT NULL,
+            taxpayer_category TEXT NOT NULL,
+            action_type TEXT NOT NULL,
+            ip_address TEXT
+        )
+        """,
+    ]
+    with get_db() as conn:
+        for stmt in statements:
+            db_execute(conn, stmt)
 
 
 init_db()
@@ -217,7 +256,8 @@ def compute_metrics(state):
 def log_calculation(user_name, user_email, state, event_type="Calculation Updated"):
     m = compute_metrics(state)
     with get_db() as conn:
-        conn.execute(
+        db_execute(
+            conn,
             """
             INSERT INTO calculations (
                 created_at, user_name, user_email, event_type,
@@ -245,7 +285,8 @@ def log_login(user_name, user_email, category, action_type):
     if "," in ip_addr:
         ip_addr = ip_addr.split(",")[0].strip()
     with get_db() as conn:
-        conn.execute(
+        db_execute(
+            conn,
             """
             INSERT INTO logins (
                 logged_in_at, user_name, user_email, taxpayer_category, action_type, ip_address
@@ -257,14 +298,16 @@ def log_login(user_name, user_email, category, action_type):
 
 def get_or_create_user_state(email, category="salaried"):
     with get_db() as conn:
-        row = conn.execute(
+        row = db_execute(
+            conn,
             "SELECT state_json FROM user_states WHERE LOWER(user_email) = ?",
             (email.lower(),),
         ).fetchone()
         if row:
             return json.loads(row["state_json"])
         state = default_state(category)
-        conn.execute(
+        db_execute(
+            conn,
             "INSERT INTO user_states (user_email, state_json, updated_at) VALUES (?, ?, ?)",
             (email.lower(), json.dumps(state), now_ist()),
         )
@@ -293,8 +336,10 @@ def login():
             )
 
         with get_db() as conn:
-            user = conn.execute(
-                "SELECT * FROM users WHERE LOWER(email) = ?", (email,)
+            user = db_execute(
+                conn,
+                "SELECT * FROM users WHERE LOWER(email) = ?",
+                (email,),
             ).fetchone()
 
             if mode == "register":
@@ -305,7 +350,8 @@ def login():
                         active_mode="login",
                     )
                 user_name = name_input or email.split("@")[0].title()
-                conn.execute(
+                db_execute(
+                    conn,
                     "INSERT INTO users (name, email, password_hash, taxpayer_category, created_at) VALUES (?, ?, ?, ?, ?)",
                     (
                         user_name,
@@ -385,11 +431,12 @@ def api_state():
     data = request.get_json(silent=True) or {}
     event_type = data.pop("_eventType", "Calculation Updated")
     with get_db() as conn:
-        conn.execute(
+        db_execute(
+            conn,
             """
             INSERT INTO user_states (user_email, state_json, updated_at)
             VALUES (?, ?, ?)
-            ON CONFLICT(user_email) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at
+            ON CONFLICT(user_email) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at
             """,
             (email, json.dumps(data), now_ist()),
         )
@@ -405,30 +452,33 @@ def api_records():
     email = session["user_email"].strip().lower()
     admin = is_admin_user()
     requested_scope = request.args.get("scope", "all" if admin else "mine")
-
-    # Non-admins are strictly restricted to their own records ("mine")
     effective_scope = requested_scope if admin else "mine"
 
     with get_db() as conn:
         if effective_scope == "mine":
-            calcs = conn.execute(
+            calcs = db_execute(
+                conn,
                 "SELECT * FROM calculations WHERE LOWER(user_email) = ? ORDER BY id DESC LIMIT 200",
                 (email,),
             ).fetchall()
-            logins = conn.execute(
+            logins = db_execute(
+                conn,
                 "SELECT * FROM logins WHERE LOWER(user_email) = ? ORDER BY id DESC LIMIT 200",
                 (email,),
             ).fetchall()
         else:
-            calcs = conn.execute(
-                "SELECT * FROM calculations ORDER BY id DESC LIMIT 200"
+            calcs = db_execute(
+                conn,
+                "SELECT * FROM calculations ORDER BY id DESC LIMIT 200",
             ).fetchall()
-            logins = conn.execute(
-                "SELECT * FROM logins ORDER BY id DESC LIMIT 200"
+            logins = db_execute(
+                conn,
+                "SELECT * FROM logins ORDER BY id DESC LIMIT 200",
             ).fetchall()
 
     return jsonify(
         {
+            "storage_engine": "PostgreSQL (Persistent Cloud DB)" if USE_POSTGRES else "SQLite (Local Disk)",
             "is_admin": admin,
             "scope": effective_scope,
             "calculations": [dict(r) for r in calcs],
@@ -449,13 +499,15 @@ def export_calculations_csv():
 
     with get_db() as conn:
         if effective_scope == "mine":
-            rows = conn.execute(
+            rows = db_execute(
+                conn,
                 "SELECT * FROM calculations WHERE LOWER(user_email) = ? ORDER BY id DESC",
                 (email,),
             ).fetchall()
         else:
-            rows = conn.execute(
-                "SELECT * FROM calculations ORDER BY id DESC"
+            rows = db_execute(
+                conn,
+                "SELECT * FROM calculations ORDER BY id DESC",
             ).fetchall()
 
     output = io.StringIO()
